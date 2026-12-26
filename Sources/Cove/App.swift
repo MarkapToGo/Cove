@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
         CloudDrives.shared.connectAll()
         Updater.shared.start()
+        FinderClicks.shared.update()
     }
 
     func applicationWillTerminate(_ notification: Notification) { Updater.shared.finish() }

@@ -12,6 +12,7 @@ enum Settings {
     static let hiddenFiles = "ShowHiddenFiles", foldersOnTop = "FoldersOnTop", startFolder = "StartFolder"
     static let folderSizes = "ShowFolderSizes", history = "KeepHistory"
     static let terminalButton = "TerminalButton"
+    static let finderClicks = "FinderClicksOpenCove"
     static let menuIcons = "ShowMenuIcons", shelf = "ShowShelf"
     nonisolated static let diskSpace = "ShowDiskSpace", airDrop = "ShowAirDrop", network = "ShowNetwork", photos = "ShowPhotos", driveIcons = "ShowDriveIcons"
     /// A double-click opens such files in Cove, and not in their app.
@@ -325,6 +326,7 @@ struct SettingsView: View {
     @AppStorage(Settings.history) private var history = true
     @AppStorage(Settings.menuIcons) private var menuIcons = true
     @AppStorage(Settings.terminalButton) private var terminalButton = false
+    @AppStorage(Settings.finderClicks) private var finderClicks = false
     @AppStorage(Settings.textEditor) private var textEditor = true
     @AppStorage(Settings.markdown) private var markdown = true
     @AppStorage(Settings.cutting) private var cutting = true
@@ -377,6 +379,10 @@ struct SettingsView: View {
                 Toggle(isOn: $terminalButton) {
                     Text(text("Terminal button beside the path"))
                     Text(text("Opens the folder on screen in Terminal with one click."))
+                }
+                Toggle(isOn: $finderClicks) {
+                    HStack(spacing: 8) { Text(text("A click on Finder in the Dock opens Cove")); BetaMark() }
+                    Text(text("Works while Cove is running. The click also hides the open Finder windows."))
                 }
                 Toggle(isOn: $cutting) {
                     Text(text("Cut files with ⌘X"))
@@ -542,6 +548,7 @@ struct SettingsView: View {
         .onChange(of: [remembersViews, colorsCode]) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: standardMode) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: look) { Settings.applyLook() }
+        .onChange(of: finderClicks) { FinderClicks.shared.update() }
         .onAppear { state.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in state.refresh() }
         // Something was dragged in the sidebar.

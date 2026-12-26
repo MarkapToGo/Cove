@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "이름 %lld개가 이미 사용 중입니다.";
 "%lld of %lld selected" = "%lld/%lld개 선택됨";
 "1 item" = "1개 항목";
+"A click on Finder in the Dock opens Cove" = "Dock에서 Finder를 클릭하면 Cove 열기";
 "A double-click" = "이중 클릭";
 "A folder cannot be placed inside itself." = "폴더를 자기 자신 안에 넣을 수 없습니다.";
 "A name can have letters, numbers, spaces and . - _ + @" = "이름에는 문자, 숫자, 공백 및 . - _ + @ 를 쓸 수 있습니다";
@@ -408,6 +409,7 @@
 "Wink" = "윙크";
 "Without saving, your changes are lost." = "저장하지 않으면 변경사항이 손실됩니다.";
 "Word Document" = "Word 문서";
+"Works while Cove is running. The click also hides the open Finder windows." = "Cove가 실행 중일 때 작동합니다. 클릭하면 열려 있는 Finder 윈도우도 가려집니다.";
 "Write only" = "쓰기 전용";
 "You can save the text as a new file in the same place." = "텍스트를 같은 위치에 새로운 파일로 저장할 수 있습니다.";
 "You don’t have permission to read this folder." = "이 폴더를 읽을 권한이 없습니다.";

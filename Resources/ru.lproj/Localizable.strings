@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "Уже занято имён: %lld.";
 "%lld of %lld selected" = "Выбрано %lld из %lld";
 "1 item" = "1 объект";
+"A click on Finder in the Dock opens Cove" = "Нажатие на Finder в Dock открывает Cove";
 "A double-click" = "Двойной щелчок";
 "A folder cannot be placed inside itself." = "Папку нельзя поместить в саму себя.";
 "A name can have letters, numbers, spaces and . - _ + @" = "В имени могут быть буквы, цифры, пробелы и . - _ + @";
@@ -408,6 +409,7 @@
 "Wink" = "Подмигивание";
 "Without saving, your changes are lost." = "Если не сохранить, изменения будут потеряны.";
 "Word Document" = "Документ Word";
+"Works while Cove is running. The click also hides the open Finder windows." = "Работает, пока Cove запущен. Нажатие также скрывает открытые окна Finder.";
 "Write only" = "Только запись";
 "You can save the text as a new file in the same place." = "Текст можно сохранить как новый файл в том же месте.";
 "You don’t have permission to read this folder." = "У вас нет прав на чтение этой папки.";

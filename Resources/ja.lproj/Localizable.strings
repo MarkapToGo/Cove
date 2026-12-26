@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "%lld個の名前はすでに使われています。";
 "%lld of %lld selected" = "%lld/%lld項目を選択";
 "1 item" = "1項目";
+"A click on Finder in the Dock opens Cove" = "DockのFinderをクリックするとCoveを開く";
 "A double-click" = "ダブルクリック";
 "A folder cannot be placed inside itself." = "フォルダをそれ自身の中に入れることはできません。";
 "A name can have letters, numbers, spaces and . - _ + @" = "名前には文字、数字、スペース、. - _ + @ を使えます";
@@ -408,6 +409,7 @@
 "Wink" = "ウインク";
 "Without saving, your changes are lost." = "保存しないと変更は失われます。";
 "Word Document" = "Word書類";
+"Works while Cove is running. The click also hides the open Finder windows." = "Coveの起動中に機能します。クリックすると、開いているFinderウインドウも隠れます。";
 "Write only" = "書き込みのみ";
 "You can save the text as a new file in the same place." = "テキストを同じ場所に新規ファイルとして保存できます。";
 "You don’t have permission to read this folder." = "このフォルダを読み込むアクセス権がありません。";

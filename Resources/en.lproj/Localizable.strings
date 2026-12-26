@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "%lld names are taken by now.";
 "%lld of %lld selected" = "%lld of %lld selected";
 "1 item" = "1 item";
+"A click on Finder in the Dock opens Cove" = "A click on Finder in the Dock opens Cove";
 "A double-click" = "A double-click";
 "A folder cannot be placed inside itself." = "A folder cannot be placed inside itself.";
 "A name can have letters, numbers, spaces and . - _ + @" = "A name can have letters, numbers, spaces and . - _ + @";
@@ -408,6 +409,7 @@
 "Wink" = "Wink";
 "Without saving, your changes are lost." = "Without saving, your changes are lost.";
 "Word Document" = "Word Document";
+"Works while Cove is running. The click also hides the open Finder windows." = "Works while Cove is running. The click also hides the open Finder windows.";
 "Write only" = "Write only";
 "You can save the text as a new file in the same place." = "You can save the text as a new file in the same place.";
 "You don’t have permission to read this folder." = "You don’t have permission to read this folder.";

@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "有 %lld 个名称已被占用。";
 "%lld of %lld selected" = "已选择 %lld 项(共 %lld 项)";
 "1 item" = "1 个项目";
+"A click on Finder in the Dock opens Cove" = "点按程序坞中的“访达”时打开 Cove";
 "A double-click" = "双击";
 "A folder cannot be placed inside itself." = "不能将文件夹放到它自身里面。";
 "A name can have letters, numbers, spaces and . - _ + @" = "名称可包含字母、数字、空格和 . - _ + @";
@@ -408,6 +409,7 @@
 "Wink" = "眨眼";
 "Without saving, your changes are lost." = "如果不存储,更改将丢失。";
 "Word Document" = "Word 文稿";
+"Works while Cove is running. The click also hides the open Finder windows." = "仅在 Cove 运行时有效。点按还会隐藏已打开的“访达”窗口。";
 "Write only" = "只写";
 "You can save the text as a new file in the same place." = "你可以将文本作为新文件存储在同一位置。";
 "You don’t have permission to read this folder." = "你没有读取此文件夹的权限。";

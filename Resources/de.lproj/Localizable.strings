@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "%lld Namen sind inzwischen vergeben.";
 "%lld of %lld selected" = "%lld von %lld ausgewählt";
 "1 item" = "1 Objekt";
+"A click on Finder in the Dock opens Cove" = "Klick auf Finder im Dock öffnet Cove";
 "A double-click" = "Ein Doppelklick";
 "A folder cannot be placed inside itself." = "Ein Ordner kann nicht in sich selbst liegen.";
 "A name can have letters, numbers, spaces and . - _ + @" = "Ein Name kann Buchstaben, Ziffern, Leerzeichen und . - _ + @ enthalten";
@@ -408,6 +409,7 @@
 "Wink" = "Zwinkern";
 "Without saving, your changes are lost." = "Ohne Sichern gehen deine Änderungen verloren.";
 "Word Document" = "Word-Dokument";
+"Works while Cove is running. The click also hides the open Finder windows." = "Funktioniert, solange Cove läuft. Der Klick blendet auch die offenen Finder-Fenster aus.";
 "Write only" = "Nur schreiben";
 "You can save the text as a new file in the same place." = "Du kannst den Text am selben Ort als neue Datei sichern.";
 "You don’t have permission to read this folder." = "Du hast keine Berechtigung, diesen Ordner zu lesen.";
