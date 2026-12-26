@@ -40,6 +40,7 @@
 "Back to One Pane" = "Вернуться к одной панели";
 "Back to all photos" = "Назад ко всем фото";
 "Before Name" = "Перед именем";
+"Beta" = "Бета";
 "Blue Folder" = "Синяя папка";
 "Calculating …" = "Подсчёт…";
 "Cancel" = "Отменить";
@@ -213,6 +214,7 @@
 "No access" = "Нет доступа";
 "No folders in here" = "Здесь нет папок";
 "Not connected" = "Не подключено";
+"Not tested much yet. Keep a copy of important files elsewhere." = "Пока мало проверено. Храните копию важных файлов в другом месте.";
 "Nothing deleted with Cove is in the Trash." = "В Корзине нет ничего, удалённого через Cove.";
 "Nothing found" = "Ничего не найдено";
 "Nothing found. Type part of a folder name or command." = "Ничего не найдено. Введите часть имени папки или команды.";

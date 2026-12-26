@@ -40,6 +40,7 @@
 "Back to One Pane" = "1画面に戻す";
 "Back to all photos" = "すべての写真に戻る";
 "Before Name" = "名前の前";
+"Beta" = "ベータ";
 "Blue Folder" = "青いフォルダ";
 "Calculating …" = "計算中…";
 "Cancel" = "キャンセル";
@@ -213,6 +214,7 @@
 "No access" = "アクセス不可";
 "No folders in here" = "フォルダはありません";
 "Not connected" = "未接続";
+"Not tested much yet. Keep a copy of important files elsewhere." = "まだ十分にテストされていません。大切なファイルは別の場所にもコピーを保管してください。";
 "Nothing deleted with Cove is in the Trash." = "Coveで削除した項目はゴミ箱にありません。";
 "Nothing found" = "見つかりません";
 "Nothing found. Type part of a folder name or command." = "見つかりません。フォルダ名またはコマンドの一部を入力してください。";

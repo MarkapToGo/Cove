@@ -19,7 +19,7 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 
 ## What it can do
 
-<img src="docs/features.png" width="100%" alt="Twelve features of Cove, each shown in a small window. The list below has the same as text.">
+<img src="docs/pictures/features.png" width="100%" alt="Twelve features of Cove, each shown in a small window. The list below has the same as text.">
 
 <details>
 <summary>The same as text</summary>
@@ -41,36 +41,55 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 
 There are also tabs, columns, tags, Zip, a shelf for collecting files, and new files by right-click. Cloud drives use the free tool [rclone](https://rclone.org), which Cove can download for you. They are in **beta**: they have not been tested much yet, so keep a copy of important files elsewhere.
 
-## Languages
+## Ten languages
 
-English, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, 日本語, 한국어 and 简体中文.
+<img src="docs/pictures/languages.png" width="100%" alt="The word folder in ten languages: English, German, Spanish, French, Italian, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese">
 
-Cove follows the language of your Mac. To choose another one just for Cove, open **System Settings › General › Language & Region › Applications**. Found a clumsy translation? [Report it](https://github.com/MarkapToGo/Cove/issues).
+Cove follows the language of your Mac. You can also choose one just for Cove in **System Settings › General › Language & Region › Applications**. If a translation sounds wrong, [tell me](https://github.com/MarkapToGo/Cove/issues/new?template=3-translation.yml).
 
 ## Install
 
-1. [Download Cove.dmg](https://github.com/MarkapToGo/Cove/releases/latest/download/Cove.dmg) and open it.
+<a href="https://github.com/MarkapToGo/Cove/releases/latest/download/Cove.dmg"><img src="docs/pictures/install.png" width="100%" alt="Three steps: download Cove.dmg, drag Cove into Applications, allow it once"></a>
+
+<div align="center">
+
+[**Download Cove.dmg**](https://github.com/MarkapToGo/Cove/releases/latest/download/Cove.dmg)<br>
+<sub>macOS 26 or later, Apple silicon and Intel. So far only tested on macOS 27 with Apple silicon.</sub>
+
+</div>
+
+<details>
+<summary>Step by step</summary>
+
+1. Download [Cove.dmg](https://github.com/MarkapToGo/Cove/releases/latest/download/Cove.dmg) and open it.
 2. Drag Cove into Applications and open it there.
-3. The first time, macOS says it can't check Cove. Click **Done**, then open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
+3. macOS says it can't check Cove. Click **Done**.
+4. Open **System Settings › Privacy & Security**, scroll down and click **Open Anyway**.
 
-Step 3 is needed once, because Cove isn't registered with Apple's paid developer program. If you'd rather not trust a finished download, you can [build it yourself](#build-it-yourself).
+</details>
 
-Cove needs macOS 26 or later and runs on Apple silicon and Intel. So far it has only been tested on macOS 27 with Apple silicon.
+> [!NOTE]
+> The third step is needed once, because Cove isn't registered with Apple's paid developer program. If you'd rather not trust a finished download, [build it yourself](#build-it-yourself).
 
-### Updates
-
-Cove looks for a new version once a day, loads it in the background and uses it the next time you open it. You can switch this off in the settings. Every update is signed with the project's own key, and Cove refuses anything that doesn't match it.
+**Updates come by themselves.** Cove looks once a day, loads a new version in the background and uses it the next time you open it. Every update has to carry the project's own signature, otherwise Cove refuses it. You can switch updates off in the settings.
 
 ## How Cove treats your files
 
-- Deleting means moving to the Trash. The only exception is cloud drives, which have none: there Cove warns you every time.
-- If a name is taken, Cove asks. A file you replace goes to the Trash first.
-- Copies get their final name only once they are complete.
-- Undo never overwrites anything.
+<img src="docs/pictures/files.png" width="100%" alt="Four rules for how Cove treats your files. The list below has the same as text.">
+
+<details>
+<summary>The same as text</summary>
+
+- **Deleting means the Trash:** Only cloud drives have none. There Cove warns you every time.
+- **Cove asks before replacing:** And what you replace goes to the Trash first.
+- **No half copies:** A copy gets its final name only once it is complete.
+- **Undo never overwrites:** Whatever is in that place now stays there.
+
+</details>
 
 ## Build it yourself
 
-You need Apple's command line tools (`xcode-select --install`) with Swift 6.2 or later. There is nothing else to install.
+You only need Apple's command line tools with Swift 6.2 or later. If they are missing, `xcode-select --install` gets them.
 
 ```bash
 git clone https://github.com/MarkapToGo/Cove.git
@@ -79,9 +98,19 @@ cd Cove
 open build/Cove.app
 ```
 
-`./scripts/test.sh` runs the tests. `./scripts/make-dmg.sh` packs the installer.
+<details>
+<summary>More for developers</summary>
+
+| Command | What it does |
+|:--|:--|
+| `./scripts/test.sh` | Runs the tests |
+| `./scripts/make-dmg.sh` | Packs the installer |
+| `./scripts/strings.py` | Checks that every text is translated |
+| `./scripts/pictures.sh` | Draws the pictures on this page |
 
 A tag such as `v0.2.0` makes GitHub build, test, sign and publish a release. All installed copies then update themselves.
+
+</details>
 
 ---
 

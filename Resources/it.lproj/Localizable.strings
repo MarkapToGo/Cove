@@ -40,6 +40,7 @@
 "Back to One Pane" = "Torna a un solo pannello";
 "Back to all photos" = "Torna a tutte le foto";
 "Before Name" = "Prima del nome";
+"Beta" = "Beta";
 "Blue Folder" = "Cartella blu";
 "Calculating …" = "Calcolo in corso…";
 "Cancel" = "Annulla";
@@ -213,6 +214,7 @@
 "No access" = "Nessun accesso";
 "No folders in here" = "Nessuna cartella qui";
 "Not connected" = "Non connesso";
+"Not tested much yet. Keep a copy of important files elsewhere." = "Ancora poco testato. Conserva altrove una copia dei file importanti.";
 "Nothing deleted with Cove is in the Trash." = "Nel Cestino non c’è nulla di eliminato con Cove.";
 "Nothing found" = "Nessun risultato";
 "Nothing found. Type part of a folder name or command." = "Nessun risultato. Digita parte del nome di una cartella o di un comando.";

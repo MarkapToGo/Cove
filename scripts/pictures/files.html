@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>How Cove treats files</title>
+<link rel="stylesheet" href="style.css">
+<style>
+section { height: 372px }
+section:nth-child(4n+2), section:nth-child(4n+3) { background: #dfeaf5 }
+h2 { font-size: 36px; padding: 222px 30px 0 }
+p { font-size: 26px; line-height: 1.250; padding: 6px 30px 0 }
+.panel { position: absolute; left: 28px; right: 28px; top: 28px; height: 172px; background: #1c1c1b; color: #f2f2f0; border-radius: 16px; box-shadow: 0 0 0 1px #0007, 0 10px 24px #0f253b50; overflow: hidden }
+.track { display: block; height: 9px; border-radius: 6px; background: #454542; margin-top: 8px } .track i { display: block; height: 100%; border-radius: 6px; background: #6ea6ee }
+.slot { background: #2e2e2c; border-radius: 12px; padding: 16px 0 10px; width: 108px }
+.tag { display: flex; align-items: center; gap: 9px; background: #343432; border-radius: 99px; padding: 7px 16px 7px 12px } .tag i { width: 17px; height: 17px; border-radius: 50% }
+.kind { width: 27px; height: 27px; border-radius: 6px; display: grid; place-items: center; font-size: 17px; color: #fff }
+.tab { flex: 1; text-align: center; padding: 11px 0; color: #b9b9b4; background: #141413 } .now { background: #2e2e2c; color: #fff }
+</style>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="folder" viewBox="0 0 24 20"><path d="M1 4a2 2 0 0 1 2-2h5l2.2 2H21a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="#4a9bd4"/><path d="M1 7.5h22V17a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="#74bdec"/></symbol>
+  <symbol id="line" viewBox="0 0 24 20"><path d="M2 4.5A1.5 1.5 0 0 1 3.500 3H8l2 2h10.500A1.500 1.500 0 0 1 22 6.500v9a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 15.500zM2 8h20" fill="none" stroke="#c4c4c0" stroke-width="1.500"/></symbol>
+  <symbol id="file" viewBox="0 0 24 20"><path d="M6 1h8l4 4v14H6z" fill="#f4f4f2"/><path d="M14 1v4h4M8.500 9h7M8.500 12h7M8.500 15h5" fill="none" stroke="#a9a9a5" stroke-width="1.200"/></symbol>
+  <symbol id="photo" viewBox="0 0 84 56" preserveAspectRatio="none"><path fill="#8fbbe0" d="M0 0h84v56H0z"/><circle cx="62" cy="15" r="6" fill="#fff"/><path fill="#5f93b5" d="M0 34q20-14 42-2t42-4v28H0z"/><path fill="#35597a" d="M0 45q24-12 46-2t38-3v16H0z"/></symbol>
+  <symbol id="dusk" viewBox="0 0 84 56" preserveAspectRatio="none"><path fill="#7d6aa8" d="M0 0h84v56H0z"/><path fill="#e59a8f" d="M0 18h84v20H0z"/><circle cx="24" cy="20" r="6" fill="#fff"/><path fill="#574b82" d="M0 36q22-12 44-2t40-4v26H0z"/><path fill="#2c2650" d="M0 46q24-10 46-1t38-3v14H0z"/></symbol>
+  <symbol id="green" viewBox="0 0 84 56" preserveAspectRatio="none"><path fill="#a8d3ee" d="M0 0h84v56H0z"/><circle cx="42" cy="14" r="6" fill="#fff"/><path fill="#7fb08a" d="M0 32q20-12 42-1t42-5v30H0z"/><path fill="#3a6c50" d="M0 45q24-12 46-2t38-3v16H0z"/></symbol>
+</svg>
+
+<main>
+<section>
+<h2>Deleting means the Trash</h2>
+<p>Only cloud drives have none. There Cove warns you every time.</p>
+<div class="panel" style="display:flex;align-items:center;justify-content:center;gap:34px"><svg width="72" height="60"><use href="#file"/></svg><svg width="54" height="30" viewBox="0 0 54 30"><path d="M4 15h42M36 5l11 10-11 10" fill="none" stroke="#b9b9b4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><img src="icons/trash.png" height="84"></div>
+</section>
+
+<section>
+<h2>Cove asks before replacing</h2>
+<p>And what you replace goes to the Trash first.</p>
+<div class="panel" style="display:grid;align-content:center;gap:24px;padding:0 26px"><div>“Notes.txt” already exists in “Letters”.</div><div style="display:flex;gap:10px;justify-content:flex-end"><span class="btn">Skip</span><span class="btn">Replace</span><span class="btn blue">Keep Both</span></div></div>
+</section>
+
+<section>
+<h2>No half copies</h2>
+<p>A copy gets its final name only once it is complete.</p>
+<div class="panel" style="display:grid;align-content:center;padding:0 30px"><div style="display:flex;align-items:center;gap:14px"><svg class="ic"><use href="#photo"/></svg><span>Harbor.mov</span><span class="end">82 %</span></div><i class="track" style="height:12px;margin-top:14px"><i style="width:82%"></i></i></div>
+</section>
+
+<section>
+<h2>Undo never overwrites</h2>
+<p>Whatever is in that place now stays there.</p>
+<div class="panel" style="display:flex;align-items:center;justify-content:center;gap:12px"><span class="key">⌘</span><span class="key">Z</span></div>
+</section>
+
+</main>

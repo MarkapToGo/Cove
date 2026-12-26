@@ -40,6 +40,7 @@
 "Back to One Pane" = "Back to One Pane";
 "Back to all photos" = "Back to all photos";
 "Before Name" = "Before Name";
+"Beta" = "Beta";
 "Blue Folder" = "Blue Folder";
 "Calculating …" = "Calculating …";
 "Cancel" = "Cancel";
@@ -213,6 +214,7 @@
 "No access" = "No access";
 "No folders in here" = "No folders in here";
 "Not connected" = "Not connected";
+"Not tested much yet. Keep a copy of important files elsewhere." = "Not tested much yet. Keep a copy of important files elsewhere.";
 "Nothing deleted with Cove is in the Trash." = "Nothing deleted with Cove is in the Trash.";
 "Nothing found" = "Nothing found";
 "Nothing found. Type part of a folder name or command." = "Nothing found. Type part of a folder name or command.";

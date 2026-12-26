@@ -282,7 +282,7 @@ struct SettingsView: View {
                 Toggle(text("Drives"), isOn: $drives)
                 Toggle(text("Trash"), isOn: $trash)
             }
-            Section(text("Cloud drives")) {
+            Section {
                 Toggle(isOn: $cloudInBackground) {
                     Text(text("Keep cloud drives connected in the background"))
                     Text(text("rclone connects them when Cove opens and keeps running after you quit. Otherwise they are disconnected when you quit."))
@@ -295,6 +295,8 @@ struct SettingsView: View {
                     Text(verbatim: "rclone")
                     Text(download.problem ?? download.tool.map { ($0.path as NSString).abbreviatingWithTildeInPath } ?? text("The free tool that connects cloud drives. %@ from rclone.org.", RcloneInstaller.size))
                 }
+            } header: {
+                HStack(spacing: 8) { Text(text("Cloud drives")); BetaMark() }
             }
             Section(text("Favorites")) {
                 ForEach(state.folders, id: \.path) { folder in

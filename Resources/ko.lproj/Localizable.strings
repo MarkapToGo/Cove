@@ -40,6 +40,7 @@
 "Back to One Pane" = "단일 패널로 돌아가기";
 "Back to all photos" = "모든 사진으로 돌아가기";
 "Before Name" = "이름 앞";
+"Beta" = "베타";
 "Blue Folder" = "파란색 폴더";
 "Calculating …" = "계산 중…";
 "Cancel" = "취소";
@@ -213,6 +214,7 @@
 "No access" = "접근 불가";
 "No folders in here" = "폴더 없음";
 "Not connected" = "연결 안 됨";
+"Not tested much yet. Keep a copy of important files elsewhere." = "아직 충분히 테스트되지 않았습니다. 중요한 파일은 다른 곳에도 사본을 보관하십시오.";
 "Nothing deleted with Cove is in the Trash." = "Cove로 삭제한 항목이 휴지통에 없습니다.";
 "Nothing found" = "찾을 수 없음";
 "Nothing found. Type part of a folder name or command." = "찾을 수 없습니다. 폴더 이름이나 명령의 일부를 입력하십시오.";

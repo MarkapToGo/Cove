@@ -40,6 +40,7 @@
 "Back to One Pane" = "返回单个面板";
 "Back to all photos" = "返回所有照片";
 "Before Name" = "名称之前";
+"Beta" = "测试版";
 "Blue Folder" = "蓝色文件夹";
 "Calculating …" = "正在计算…";
 "Cancel" = "取消";
@@ -213,6 +214,7 @@
 "No access" = "无访问权限";
 "No folders in here" = "这里没有文件夹";
 "Not connected" = "未连接";
+"Not tested much yet. Keep a copy of important files elsewhere." = "尚未经过充分测试。请在其他位置保留重要文件的副本。";
 "Nothing deleted with Cove is in the Trash." = "废纸篓中没有用 Cove 删除的项目。";
 "Nothing found" = "未找到任何内容";
 "Nothing found. Type part of a folder name or command." = "未找到任何内容。请键入文件夹名称或命令的一部分。";

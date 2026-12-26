@@ -229,6 +229,14 @@ final class CloudForm: ObservableObject {
     }
 }
 
+/// Beside something that works but has not been tried much yet.
+struct BetaMark: View {
+    var body: some View {
+        Text(text("Beta")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .padding(.horizontal, 7).padding(.vertical, 2).background(.quaternary, in: .capsule)
+    }
+}
+
 struct CloudSheet: View {
     @ObservedObject var form: CloudForm
     @StateObject private var installer = RcloneInstaller()
@@ -239,8 +247,11 @@ struct CloudSheet: View {
             HStack(spacing: 10) {
                 if case .service(let service) = form.source { service.image(side: 24).frame(width: 24, height: 24) }
                 Text(title).font(.headline)
+                BetaMark()
             }
             .padding([.horizontal, .top], 20)
+            Text(text("Not tested much yet. Keep a copy of important files elsewhere."))
+                .font(.callout).foregroundStyle(.secondary).padding(.horizontal, 20).padding(.top, 6)
             if form.source == nil { services } else if form.rclone == nil { needsRclone } else { details }
             Divider()
             HStack {

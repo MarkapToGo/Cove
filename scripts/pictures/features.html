@@ -1,44 +1,7 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
-<title>The feature picture of the GitHub page. scripts/feature-picture.sh turns it into docs/features.png.</title>
-<style>
-* { box-sizing: border-box; margin: 0; padding: 0 }
-html, body { background: transparent }
-body { font: 500 22px/1.3 "SF Pro", "SF Pro Text", -apple-system, sans-serif; color: #f2f2f0; -webkit-font-smoothing: antialiased }
-main { width: 1300px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px }
-section { background: #a8c6e2; color: #14283c; border-radius: 28px; height: 590px; position: relative; overflow: hidden }
-.pale { background: #dfeaf5 } .blue-cell { background: #2a68b4 } .navy { background: #17324d }
-h2 { font: 700 44px/1.150 "SF Pro", "SF Pro Display", -apple-system, sans-serif; letter-spacing: -.015em; padding: 34px 36px 0 }
-p { font-size: 28px; line-height: 1.300; padding: 10px 36px 0; text-wrap: balance }
-.stage { position: absolute; left: 0; right: 0; top: 206px; bottom: 0; color: #f2f2f0 }
-.wide { grid-column: span 2; height: 510px; color: #fff }
-.wide h2 { width: 520px; font-size: 56px; padding: 118px 0 0 48px } .wide p { width: 500px; font-size: 32px; padding: 16px 0 0 48px }
-.wide .stage { left: 580px; top: 0 }
-.win { position: absolute; background: #1c1c1b; border-radius: 16px; box-shadow: 0 0 0 1px #0007, 0 16px 38px #0f253b70; overflow: hidden }
-.navy .win { box-shadow: 0 0 0 1.500px #ffffff30 }
-.side { background: #2a2b27 }
-.row { display: flex; align-items: center; gap: 11px; height: 42px; padding: 0 12px; border-radius: 8px; white-space: nowrap }
-.alt > .row:nth-child(even) { background: #2a2a28 }
-.on, .alt > .row.on { background: #2f66c4; color: #fff }
-.soft { background: #41423d }
-.cut { display: flex; gap: 11px; align-items: center; opacity: .5 }
-.dim, .end { color: #b9b9b4 } .on .end { color: #e4eeff } .end { margin-left: auto }
-.head { color: #b9b9b4; font-size: 18px }
-.bar { height: 56px; display: flex; align-items: center; gap: 11px; padding: 0 20px; border-bottom: 1px solid #454542; font-weight: 600; white-space: nowrap }
-.bar .end { font-weight: 500 } .active { border-bottom: 3px solid #4d8cf0 }
-.btn { background: #464643; border-radius: 8px; padding: 5px 15px; font-size: 20px }
-.btn.blue { background: #3d7be0; color: #fff }
-.field { background: #0f0f0e; box-shadow: 0 0 0 1px #5a5a56; border-radius: 8px; padding: 6px 12px; white-space: nowrap }
-.keys { position: absolute; display: flex; gap: 10px }
-.key { background: #fff; color: #14283c; border-radius: 12px; width: 61px; height: 61px; display: grid; place-items: center; font-size: 30px; font-weight: 600; box-shadow: 0 0 0 1px #14283c22, 0 4px 0 #7d9dbb }
-.ic { width: 30px; height: 25px; flex: none }
-.cell { display: grid; justify-items: center; gap: 6px; font-size: 19px; white-space: nowrap }
-.line { width: 9px; height: 9px; border: solid #b9b9b4; border-width: 2px 2px 0 0; transform: rotate(45deg) scale(.9); flex: none } .open { transform: rotate(135deg) scale(.9) }
-.beta { display: inline-block; vertical-align: 9px; margin-left: 8px; padding: 5px 16px; border-radius: 99px; background: #fff; color: #17324d; font-size: 24px; font-weight: 600; letter-spacing: 0 }
-.switch { margin-left: auto; width: 54px; height: 32px; border-radius: 16px; background: #3d7be0; position: relative } .switch i { position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff }
-pre { font: 500 21px/1.500 "SF Mono", ui-monospace, Menlo, monospace }
-.k { color: #ff8abd } .t { color: #7be6cd } .s { color: #ffb08c } .n { color: #f0d676 } .c { color: #a3a8af }
-</style>
+<title>The feature picture of the GitHub page. scripts/pictures.sh turns it into docs/pictures/features.png.</title>
+<link rel="stylesheet" href="style.css">
 <svg width="0" height="0" style="position:absolute">
   <symbol id="folder" viewBox="0 0 24 20"><path d="M1 4a2 2 0 0 1 2-2h5l2.2 2H21a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="#4a9bd4"/><path d="M1 7.5h22V17a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="#74bdec"/></symbol>
   <symbol id="line" viewBox="0 0 24 20"><path d="M2 4.5A1.5 1.5 0 0 1 3.500 3H8l2 2h10.500A1.500 1.500 0 0 1 22 6.500v9a1.500 1.500 0 0 1-1.500 1.500h-17A1.500 1.500 0 0 1 2 15.500zM2 8h20" fill="none" stroke="#c4c4c0" stroke-width="1.500"/></symbol>
@@ -125,7 +88,7 @@ pre { font: 500 21px/1.500 "SF Mono", ui-monospace, Menlo, monospace }
 <section class="wide navy">
 <h2>Cloud drives <span class="beta">Beta</span></h2>
 <p>Connect them with rclone, encrypted ones too.</p>
-<div class="stage"><div class="win" style="left:0px;top:50px;width:644px;height:400px;"><div class="bar ">Connect Cloud Storage</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:18px"><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../Resources/Logos/drive.svg" height="42" style="max-width:56px">Google Drive</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../Resources/Logos/onedrive.svg" height="42" style="max-width:56px">OneDrive</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../Resources/Logos/dropbox.svg" height="42" style="max-width:56px">Dropbox</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../Resources/Logos/pcloud.svg" height="42" style="max-width:56px">pCloud</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../Resources/Logos/protondrive.svg" height="42" style="max-width:56px">Proton Drive</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../Resources/Logos/mega.svg" height="42" style="max-width:56px">MEGA</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../Resources/Logos/nextcloud.svg" height="42" style="max-width:56px">Nextcloud</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../Resources/Logos/s3.svg" height="42" style="max-width:56px">S3 storage</div></div><div class="row" style="margin:0 18px;height:54px;background:#2e2e2c">Encrypt files and names<span class="switch"><i></i></span></div></div></div>
+<div class="stage"><div class="win" style="left:0px;top:50px;width:644px;height:400px;"><div class="bar ">Connect Cloud Storage</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:18px"><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../../Resources/Logos/drive.svg" height="42" style="max-width:56px">Google Drive</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../../Resources/Logos/onedrive.svg" height="42" style="max-width:56px">OneDrive</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../../Resources/Logos/dropbox.svg" height="42" style="max-width:56px">Dropbox</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../../Resources/Logos/pcloud.svg" height="42" style="max-width:56px">pCloud</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../../Resources/Logos/protondrive.svg" height="42" style="max-width:56px">Proton Drive</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../../Resources/Logos/mega.svg" height="42" style="max-width:56px">MEGA</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../../Resources/Logos/nextcloud.svg" height="42" style="max-width:56px">Nextcloud</div><div class="cell" style="background:#2e2e2c;border-radius:10px;padding:14px 4px 11px;font-size:19px"><img src="../../Resources/Logos/s3.svg" height="42" style="max-width:56px">S3 storage</div></div><div class="row" style="margin:0 18px;height:54px;background:#2e2e2c">Encrypt files and names<span class="switch"><i></i></span></div></div></div>
 </section>
 
 </main>
