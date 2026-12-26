@@ -39,7 +39,29 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 
 </details>
 
-There are also tabs, columns, tags, Zip, a shelf for collecting files, and new files by right-click. Cloud drives use the free tool [rclone](https://rclone.org), which Cove can download for you. They are in **beta**: they have not been tested much yet, so keep a copy of important files elsewhere.
+### And the small things
+
+<img src="docs/pictures/small.png" width="100%" alt="Twelve smaller features of Cove. The list below has the same as text.">
+
+<details>
+<summary>The same as text</summary>
+
+- **Photo library:** Your Apple Photos, right in the sidebar.
+- **Drive icons:** You see at once what is plugged in.
+- **Free space:** All disks on one page, and how full they are.
+- **Shelf:** Collect files from many folders, then move them together.
+- **Tags:** In the same colors as Finder.
+- **Zip:** Pack and unpack with a right-click.
+- **New files:** Make an empty document right where you are.
+- **Copy queue:** Pause it, and see how long it takes.
+- **Network and AirDrop:** Computers near you, as a simple list.
+- **Tabs:** Many folders, one window.
+- **Path and Terminal:** Copy a path or open Terminal right there.
+- **Your look:** Light or dark, and eight app icons.
+
+</details>
+
+Cloud drives use the free tool [rclone](https://rclone.org), which Cove can download for you. They are in **beta**: they have not been tested much yet, so keep a copy of important files elsewhere.
 
 ## Ten languages
 
