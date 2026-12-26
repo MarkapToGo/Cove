@@ -1,0 +1,74 @@
+name: Something doesn't work
+description: Report a bug
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping. Issues are public, so please leave out passwords, private file names and personal pictures.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Also say what you expected instead. A screenshot often helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I see it too?
+      placeholder: |
+        1. Open a folder with …
+        2. Press …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: files
+    attributes:
+      label: Were files lost, changed or damaged?
+      description: These reports come first.
+      options:
+        - "No"
+        - "Yes"
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where in Cove?
+      options:
+        - Files and folders (copy, move, rename, delete, undo)
+        - Views, tabs and panes
+        - Sidebar and folder tree
+        - Search, quick jump and path
+        - Trash and history
+        - Text and Markdown
+        - Photos
+        - Disks and network
+        - Cloud drives (beta)
+        - Installing and updating
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: cove
+    attributes:
+      label: Version of Cove
+      description: In the menu under Cove › About Cove
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: Version of macOS and kind of Mac
+      description: In the Apple menu under About This Mac
+      placeholder: macOS 27.4, Apple silicon
+    validations:
+      required: true
+  - type: input
+    id: disk
+    attributes:
+      label: Where were the files?
+      description: Only if it matters, for example an external disk (exFAT), a network drive, or a cloud service

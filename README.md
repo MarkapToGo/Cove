@@ -19,22 +19,25 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 
 ## What it can do
 
-<div align="center">
+<img src="docs/features.png" width="100%" alt="Twelve features of Cove, each shown in a small window. The list below has the same as text.">
 
-<img src="docs/features/panes.png" width="49%" alt="Two panes: Two folders side by side, each with its own path and view (⌃⌘P)">
-<img src="docs/features/path.png" width="49%" alt="A path you can type: Click beside the path, or press ⌘L. Tab completes names.">
-<img src="docs/features/cut.png" width="49%" alt="Cut and paste: ⌘X and ⌘V move files, as in Windows">
-<img src="docs/features/tree.png" width="49%" alt="Folder tree: Unfold folders right in the sidebar">
-<img src="docs/features/views.png" width="49%" alt="Views that stay: Photos as icons, documents as a list: each folder remembers">
-<img src="docs/features/sizes.png" width="49%" alt="Folder sizes: In the list, and as an overview of what takes up space">
-<img src="docs/features/rename.png" width="49%" alt="Rename many files: With a preview before anything changes">
-<img src="docs/features/trash.png" width="49%" alt="Trash with Put Back: See where each file was and send it back there">
-<img src="docs/features/history.png" width="49%" alt="History: Everything you moved, renamed or deleted, each with its own undo">
-<img src="docs/features/text.png" width="49%" alt="Text and Markdown: Read and edit them in Cove, with colors for code">
-<img src="docs/features/cloud.png" width="49%" alt="Cloud drives (beta): Connect them with rclone, encrypted ones too">
-<img src="docs/features/jump.png" width="49%" alt="Quick jump: Press ⌘K and type part of a folder name or command">
+<details>
+<summary>The same as text</summary>
 
-</div>
+- **Two panes:** Two folders side by side, each with its own path and view. Press ⌃⌘P.
+- **A path you can type:** Click beside the path, or press ⌘L. Tab completes names.
+- **Cut and paste:** ⌘X and ⌘V move files, as in Windows.
+- **Folder tree:** Unfold folders right in the sidebar.
+- **Views that stay:** Photos as icons, documents as a list. Each folder remembers.
+- **Folder sizes:** In the list, and as an overview of what takes up space.
+- **Rename many files:** With a preview before anything changes.
+- **Trash with Put Back:** See where each file was and send it back there.
+- **History:** Everything you moved, renamed or deleted, each with its own undo.
+- **Text and Markdown:** Read and edit them in Cove, with colors for code.
+- **Quick jump:** Press ⌘K and type part of a folder name or command.
+- **Cloud drives (beta):** Connect them with rclone, encrypted ones too.
+
+</details>
 
 There are also tabs, columns, tags, Zip, a shelf for collecting files, and new files by right-click. Cloud drives use the free tool [rclone](https://rclone.org), which Cove can download for you. They are in **beta**: they have not been tested much yet, so keep a copy of important files elsewhere.
 
