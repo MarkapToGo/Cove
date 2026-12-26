@@ -46,7 +46,9 @@ struct ZipTests {
         try files.createSymbolicLink(atPath: path("Übung/link"), withDestinationPath: "App.app/Contents")
         setxattr(path("Übung/Grüße 日本.txt"), "de.probe", "wert", 4, 0, 0)
         setxattr(path("Übung/App.app"), "de.ordner", "wert", 4, 0, 0)
-        for (item, day) in [("Übung/groß.bin", 100), ("Übung/leer", 200)] { try files.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(day) * 86_400 + 1e9)], ofItemAtPath: path(item)) }
+        // Old dates everywhere, so that a date that was not restored always shows. All in winter: in summer Apple's tool can be off by an hour.
+        let days = [("Übung/groß.bin", 100), ("Übung/leer", 110), ("Übung/Grüße 日本.txt", 120), ("Übung/nichts", 130), ("Übung/App.app/Contents/run", 140), ("Übung/App.app/Contents", 150), ("Übung/App.app", 160), ("Übung", 170)]
+        for (item, day) in days { try files.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(day) * 86_400 + 1e9)], ofItemAtPath: path(item)) }
 
         try run("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", "Übung", "finder.zip"])
         try run("/usr/bin/zip", ["-qry", "zip.zip", "Übung"])
@@ -59,6 +61,12 @@ struct ZipTests {
             try files.moveItem(atPath: path(name + ".zip"), toPath: folder + "/x.zip")
             #expect(FileOperations().extract([URL(filePath: folder + "/x.zip")]).failures.isEmpty)
             try files.removeItem(atPath: folder + "/x.zip")
+            for (item, day) in days {
+                let date = try #require(try files.attributesOfItem(atPath: folder + "/" + item)[.modificationDate] as? Date)
+                #expect(abs(date.timeIntervalSince1970 - Double(day) * 86_400 - 1e9) <= 2, "\(name): \(item): \(date)")
+            }
+            // Apple's tool leaves the outermost folder at the time of unpacking, Cove does not.
+            try files.setAttributes([.modificationDate: Date(timeIntervalSince1970: 170 * 86_400 + 1e9)], ofItemAtPath: path("apple-" + name + "/Übung"))
             let apple = try facts("apple-" + name), cove = try facts("cove-" + name)
             #expect(Set(apple.keys) == Set(cove.keys))
             for (item, fact) in apple { #expect(cove[item] == fact, "\(name): \(item): \(cove[item] ?? "-") statt \(fact)") }
