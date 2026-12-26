@@ -19,34 +19,24 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 
 ## What it can do
 
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/features/panes.png" alt="Two folders next to each other, with a file being dragged across"><br><b>Two panes</b><br>Two folders side by side, each with its own path and view (⌃⌘P)</td>
-<td width="50%" valign="top"><img src="docs/features/path.png" alt="A path being typed at the bottom of the window"><br><b>A path you can type</b><br>Click beside the path, or press ⌘L. Tab completes names</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/features/cut.png" alt="Two cut files turn pale and appear in another folder"><br><b>Cut and paste</b><br>⌘X and ⌘V move files, as in Windows</td>
-<td width="50%" valign="top"><img src="docs/features/tree.png" alt="Unfolded folders in the sidebar"><br><b>Folder tree</b><br>Unfold folders right in the sidebar</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/features/views.png" alt="A photo folder with icons and a document folder with a list"><br><b>Views that stay</b><br>Photos as icons, documents as a list: each folder remembers</td>
-<td width="50%" valign="top"><img src="docs/features/sizes.png" alt="Folders with bars that show their size"><br><b>Folder sizes</b><br>In the list, and as an overview of what takes up space</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/features/rename.png" alt="Old and new names side by side"><br><b>Rename many files</b><br>With a preview before anything changes</td>
-<td width="50%" valign="top"><img src="docs/features/trash.png" alt="Deleted files with the folder they were in and a Put Back button"><br><b>Trash with Put Back</b><br>See where each file was and send it back there</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/features/history.png" alt="A list of changes, each with an Undo button"><br><b>History</b><br>Everything you moved, renamed or deleted, each with its own undo</td>
-<td width="50%" valign="top"><img src="docs/features/text.png" alt="A code file with colors and a formatted Markdown note"><br><b>Text and Markdown</b><br>Read and edit them in Cove, with colors for code</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/features/cloud.png" alt="Logos of eight cloud services and a switch for encryption"><br><b>Cloud drives</b><br>Connect them with <a href="https://rclone.org">rclone</a>, encrypted ones too</td>
-<td width="50%" valign="top"><img src="docs/features/jump.png" alt="A search field that suggests folders"><br><b>Quick jump</b><br>Press ⌘K and type part of a folder name or command</td>
-</tr>
-</table>
+<div align="center">
 
-There are also tabs, columns, tags, Zip, a shelf for collecting files, and new files by right-click.
+<img src="docs/features/panes.png" width="49%" alt="Two panes: Two folders side by side, each with its own path and view (⌃⌘P)">
+<img src="docs/features/path.png" width="49%" alt="A path you can type: Click beside the path, or press ⌘L. Tab completes names.">
+<img src="docs/features/cut.png" width="49%" alt="Cut and paste: ⌘X and ⌘V move files, as in Windows">
+<img src="docs/features/tree.png" width="49%" alt="Folder tree: Unfold folders right in the sidebar">
+<img src="docs/features/views.png" width="49%" alt="Views that stay: Photos as icons, documents as a list: each folder remembers">
+<img src="docs/features/sizes.png" width="49%" alt="Folder sizes: In the list, and as an overview of what takes up space">
+<img src="docs/features/rename.png" width="49%" alt="Rename many files: With a preview before anything changes">
+<img src="docs/features/trash.png" width="49%" alt="Trash with Put Back: See where each file was and send it back there">
+<img src="docs/features/history.png" width="49%" alt="History: Everything you moved, renamed or deleted, each with its own undo">
+<img src="docs/features/text.png" width="49%" alt="Text and Markdown: Read and edit them in Cove, with colors for code">
+<img src="docs/features/cloud.png" width="49%" alt="Cloud drives: Connect them with rclone, encrypted ones too">
+<img src="docs/features/jump.png" width="49%" alt="Quick jump: Press ⌘K and type part of a folder name or command">
+
+</div>
+
+There are also tabs, columns, tags, Zip, a shelf for collecting files, and new files by right-click. Cloud drives use the free tool [rclone](https://rclone.org), which Cove can download for you.
 
 ## Languages
 
