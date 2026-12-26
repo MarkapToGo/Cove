@@ -34,3 +34,9 @@ p { font-size: 28px; line-height: 1.300; padding: 10px 36px 0; text-wrap: balanc
 .switch { margin-left: auto; width: 54px; height: 32px; border-radius: 16px; background: #3d7be0; position: relative } .switch i { position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff }
 pre { font: 500 21px/1.500 "SF Mono", ui-monospace, Menlo, monospace }
 .k { color: #ff8abd } .t { color: #7be6cd } .s { color: #ffb08c } .n { color: #f0d676 } .c { color: #a3a8af }
+.small { grid-column: span 2; height: auto; background: #dfeaf5; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 18px; padding: 36px 34px }
+.small > div { display: grid; grid-template-columns: 64px 1fr; column-gap: 15px; align-items: center; white-space: nowrap }
+.small b { font-size: 26px; line-height: 1.150; align-self: end } .small small { font-size: 21.500px; line-height: 1.250; align-self: start; color: #2c4763 }
+.icon { grid-row: span 2; width: 64px; height: 64px; border-radius: 15px; background: #1c1c1b; display: grid; place-items: center } .icon img { max-width: 44px; object-fit: contain }
+.bare { background: none } .bare img { max-width: none }
+.dots { position: relative; width: 46px; height: 20px } .dots i { position: absolute; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 0 0 2.500px #1c1c1b }

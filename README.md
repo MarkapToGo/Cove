@@ -19,7 +19,7 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 
 ## What it can do
 
-<img src="docs/pictures/features.png" width="100%" alt="Twelve features of Cove, each shown in a small window. The list below has the same as text.">
+<img src="docs/pictures/features.png" width="100%" alt="The features of Cove: twelve shown in small windows, twelve more with an icon. The list below has the same as text.">
 
 <details>
 <summary>The same as text</summary>
@@ -36,28 +36,18 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 - **Text and Markdown:** Read and edit them in Cove, with colors for code.
 - **Quick jump:** Press ⌘K and type part of a folder name or command.
 - **Cloud drives (beta):** Connect them with rclone, encrypted ones too.
-
-</details>
-
-### And the small things
-
-<img src="docs/pictures/small.png" width="100%" alt="Twelve smaller features of Cove. The list below has the same as text.">
-
-<details>
-<summary>The same as text</summary>
-
-- **Photo library:** Your Apple Photos, right in the sidebar.
-- **Drive icons:** You see at once what is plugged in.
-- **Free space:** All disks on one page, and how full they are.
-- **Shelf:** Collect files from many folders, then move them together.
-- **Tags:** In the same colors as Finder.
-- **Zip:** Pack and unpack with a right-click.
-- **New files:** Make an empty document right where you are.
-- **Copy queue:** Pause it, and see how long it takes.
-- **Network and AirDrop:** Computers near you, as a simple list.
-- **Tabs:** Many folders, one window.
-- **Path and Terminal:** Copy a path or open Terminal right there.
-- **Your look:** Light or dark, and eight app icons.
+- **Photo library:** Apple Photos in the sidebar
+- **Drive icons:** NVMe, SSD, USB and more
+- **Free space:** All disks on one page
+- **Shelf:** Collect files, move them once
+- **Tags:** The same colors as Finder
+- **Zip:** Pack and unpack in place
+- **New files:** Text, Word, Excel and more
+- **Copy queue:** Pause it, see the time left
+- **AirDrop and network:** Computers near you
+- **Tabs:** Many folders, one window
+- **Terminal:** Opens in the same folder
+- **Your look:** Light, dark, eight app icons
 
 </details>
 
