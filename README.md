@@ -31,12 +31,12 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 <img src="docs/features/trash.png" width="49%" alt="Trash with Put Back: See where each file was and send it back there">
 <img src="docs/features/history.png" width="49%" alt="History: Everything you moved, renamed or deleted, each with its own undo">
 <img src="docs/features/text.png" width="49%" alt="Text and Markdown: Read and edit them in Cove, with colors for code">
-<img src="docs/features/cloud.png" width="49%" alt="Cloud drives: Connect them with rclone, encrypted ones too">
+<img src="docs/features/cloud.png" width="49%" alt="Cloud drives (beta): Connect them with rclone, encrypted ones too">
 <img src="docs/features/jump.png" width="49%" alt="Quick jump: Press ⌘K and type part of a folder name or command">
 
 </div>
 
-There are also tabs, columns, tags, Zip, a shelf for collecting files, and new files by right-click. Cloud drives use the free tool [rclone](https://rclone.org), which Cove can download for you.
+There are also tabs, columns, tags, Zip, a shelf for collecting files, and new files by right-click. Cloud drives use the free tool [rclone](https://rclone.org), which Cove can download for you. They are in **beta**: they have not been tested much yet, so keep a copy of important files elsewhere.
 
 ## Languages
 
