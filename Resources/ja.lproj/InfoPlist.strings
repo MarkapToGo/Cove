@@ -1,0 +1,9 @@
+NSDesktopFolderUsageDescription = "デスクトップのファイルを表示します。";
+NSDocumentsFolderUsageDescription = "書類フォルダのファイルを表示します。";
+NSDownloadsFolderUsageDescription = "ダウンロードフォルダのファイルを表示します。";
+NSRemovableVolumesUsageDescription = "外部ディスクのファイルを表示します。";
+NSNetworkVolumesUsageDescription = "ネットワークディスクのファイルを表示します。";
+NSFileProviderDomainUsageDescription = "クラウドストレージのファイルを表示します。";
+NSPhotoLibraryUsageDescription = "写真ライブラリを表示します。表示とコピーだけを行い、変更はしません。";
+NSLocalNetworkUsageDescription = "ネットワーク上でファイルを共有しているコンピュータとサーバを探します。";
+CFBundleName = "Cove";

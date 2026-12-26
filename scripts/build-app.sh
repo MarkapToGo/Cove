@@ -18,7 +18,7 @@ cp Resources/Info.plist "$app/Contents/Info.plist"
 [ -z "${COVE_VERSION:-}" ] || plutil -insert CoveUpdates -bool true "$app/Contents/Info.plist"
 [ -z "${COVE_BUILD:-}" ] || plutil -replace CFBundleVersion -string "$COVE_BUILD" "$app/Contents/Info.plist"
 cp Resources/CompiledIcon/* "$app/Contents/Resources/"
-cp -R Resources/en.lproj Resources/de.lproj Resources/Logos Resources/Templates Resources/AppIcons "$app/Contents/Resources/"
+cp -R Resources/*.lproj Resources/Logos Resources/Templates Resources/AppIcons "$app/Contents/Resources/"
 # Not Apple's Developer ID: a downloaded copy has to be allowed once in the system settings.
 # Releases use a certificate of the project's own, so macOS sees every version as the same app and keeps
 # the permissions the user gave. Without one (COVE_IDENTITY, COVE_KEYCHAIN) the copy is signed for this Mac only.

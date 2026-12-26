@@ -1,0 +1,9 @@
+NSDesktopFolderUsageDescription = "O Cove mostra os arquivos da sua mesa.";
+NSDocumentsFolderUsageDescription = "O Cove mostra os arquivos da sua pasta Documentos.";
+NSDownloadsFolderUsageDescription = "O Cove mostra os arquivos da sua pasta Downloads.";
+NSRemovableVolumesUsageDescription = "O Cove mostra os arquivos dos seus discos externos.";
+NSNetworkVolumesUsageDescription = "O Cove mostra os arquivos das suas unidades de rede.";
+NSFileProviderDomainUsageDescription = "O Cove mostra os arquivos do seu armazenamento na nuvem.";
+NSPhotoLibraryUsageDescription = "O Cove mostra sua fototeca. Ele só olha e copia, não altera nada.";
+NSLocalNetworkUsageDescription = "O Cove procura computadores e servidores que compartilham arquivos na sua rede.";
+CFBundleName = "Cove";

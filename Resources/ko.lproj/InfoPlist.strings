@@ -1,0 +1,9 @@
+NSDesktopFolderUsageDescription = "Cove가 데스크탑의 파일을 표시합니다.";
+NSDocumentsFolderUsageDescription = "Cove가 문서 폴더의 파일을 표시합니다.";
+NSDownloadsFolderUsageDescription = "Cove가 다운로드 폴더의 파일을 표시합니다.";
+NSRemovableVolumesUsageDescription = "Cove가 외장 디스크의 파일을 표시합니다.";
+NSNetworkVolumesUsageDescription = "Cove가 네트워크 디스크의 파일을 표시합니다.";
+NSFileProviderDomainUsageDescription = "Cove가 클라우드 저장 공간의 파일을 표시합니다.";
+NSPhotoLibraryUsageDescription = "Cove가 사진 보관함을 표시합니다. 보고 복사하기만 하며 아무것도 변경하지 않습니다.";
+NSLocalNetworkUsageDescription = "Cove가 네트워크에서 파일을 공유하는 컴퓨터와 서버를 찾습니다.";
+CFBundleName = "Cove";

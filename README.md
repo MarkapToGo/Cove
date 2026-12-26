@@ -15,37 +15,44 @@ It looks like Finder, and has the things you miss there.
 
 </div>
 
-A new window is as plain as Finder's. Everything else is one shortcut away and stays out of sight until you use it. Cove is a native app, speaks English and German, and doesn't collect anything about you.
+A new window is as plain as Finder's. Everything else is one shortcut away and stays out of sight until you use it. Cove is a native app, speaks ten languages, and doesn't collect anything about you.
 
 ## What it can do
 
-| | |
-|---|---|
-| **Two panes** | Two folders side by side, each with its own path and view (⌃⌘P) |
-| **A path you can type** | Click beside the path, or press ⌘L |
-| **Cut and paste** | ⌘X and ⌘V move files, as in Windows |
-| **Folder tree** | Unfold folders right in the sidebar |
-| **Views that stay** | Photos as icons, documents as a list: each folder remembers |
-| **Folder sizes** | In the list, and as an overview of what takes up space |
-| **Rename many files** | With a preview before anything changes |
-| **Trash with Put Back** | See where each file was and send it back there |
-| **History** | Everything you moved, renamed or deleted, each with its own undo |
-| **Text and Markdown** | Read and edit them in Cove, with colors for code |
-| **Cloud drives** | Connect them with [rclone](https://rclone.org), encrypted ones too |
-| **And more** | Tabs, columns, tags, Zip, a shelf for collecting files, new files by right-click, quick jump (⌘K) |
-
 <table>
 <tr>
-<td width="50%"><img src="docs/panes.png" alt="Two folders side by side in one window"></td>
-<td width="50%"><img src="docs/icons.png" alt="Photos shown as icons"></td>
+<td width="50%" valign="top"><img src="docs/features/panes.png" alt="Two folders next to each other, with a file being dragged across"><br><b>Two panes</b><br>Two folders side by side, each with its own path and view (⌃⌘P)</td>
+<td width="50%" valign="top"><img src="docs/features/path.png" alt="A path being typed at the bottom of the window"><br><b>A path you can type</b><br>Click beside the path, or press ⌘L. Tab completes names</td>
 </tr>
 <tr>
-<td align="center">Two folders side by side</td>
-<td align="center">Photos as icons</td>
+<td width="50%" valign="top"><img src="docs/features/cut.png" alt="Two cut files turn pale and appear in another folder"><br><b>Cut and paste</b><br>⌘X and ⌘V move files, as in Windows</td>
+<td width="50%" valign="top"><img src="docs/features/tree.png" alt="Unfolded folders in the sidebar"><br><b>Folder tree</b><br>Unfold folders right in the sidebar</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/views.png" alt="A photo folder with icons and a document folder with a list"><br><b>Views that stay</b><br>Photos as icons, documents as a list: each folder remembers</td>
+<td width="50%" valign="top"><img src="docs/features/sizes.png" alt="Folders with bars that show their size"><br><b>Folder sizes</b><br>In the list, and as an overview of what takes up space</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/rename.png" alt="Old and new names side by side"><br><b>Rename many files</b><br>With a preview before anything changes</td>
+<td width="50%" valign="top"><img src="docs/features/trash.png" alt="Deleted files with the folder they were in and a Put Back button"><br><b>Trash with Put Back</b><br>See where each file was and send it back there</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/history.png" alt="A list of changes, each with an Undo button"><br><b>History</b><br>Everything you moved, renamed or deleted, each with its own undo</td>
+<td width="50%" valign="top"><img src="docs/features/text.png" alt="A code file with colors and a formatted Markdown note"><br><b>Text and Markdown</b><br>Read and edit them in Cove, with colors for code</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/cloud.png" alt="Logos of eight cloud services and a switch for encryption"><br><b>Cloud drives</b><br>Connect them with <a href="https://rclone.org">rclone</a>, encrypted ones too</td>
+<td width="50%" valign="top"><img src="docs/features/jump.png" alt="A search field that suggests folders"><br><b>Quick jump</b><br>Press ⌘K and type part of a folder name or command</td>
 </tr>
 </table>
 
-<div align="center"><img src="docs/code.png" width="560" alt="A Swift file with colored code in Cove's text editor"></div>
+There are also tabs, columns, tags, Zip, a shelf for collecting files, and new files by right-click.
+
+## Languages
+
+English, Deutsch, Español, Français, Italiano, Português (Brasil), Русский, 日本語, 한국어 and 简体中文.
+
+Cove follows the language of your Mac. To choose another one just for Cove, open **System Settings › General › Language & Region › Applications**. Found a clumsy translation? [Report it](https://github.com/MarkapToGo/Cove/issues).
 
 ## Install
 

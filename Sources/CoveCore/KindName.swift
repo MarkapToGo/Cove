@@ -14,12 +14,12 @@ enum KindName {
         "rb": "Ruby", "php": "PHP", "sh": "Shell", "zsh": "Shell", "bash": "Shell", "psd": "Photoshop", "ai": "Illustrator",
     ]
 
-    /// Nil if the name macOS has is fine. "Text" is the same word in English and German.
+    /// Nil if the name macOS has is fine.
     static func of(_ url: URL) -> String? {
         let ending = url.pathExtension.lowercased()
         guard !ending.isEmpty else { return nil }
         if let name = short[ending] { return name }
         guard let type = UTType(filenameExtension: ending) else { return nil }
-        return type == .plainText || type == .utf8PlainText || type.identifier == "com.apple.log" ? "Text" : nil
+        return type == .plainText || type == .utf8PlainText || type.identifier == "com.apple.log" ? Bundle.main.localizedString(forKey: "Text", value: "Text", table: nil) : nil
     }
 }

@@ -1,0 +1,9 @@
+NSDesktopFolderUsageDescription = "Cove muestra los archivos de tu escritorio.";
+NSDocumentsFolderUsageDescription = "Cove muestra los archivos de tu carpeta Documentos.";
+NSDownloadsFolderUsageDescription = "Cove muestra los archivos de tu carpeta Descargas.";
+NSRemovableVolumesUsageDescription = "Cove muestra los archivos de tus discos externos.";
+NSNetworkVolumesUsageDescription = "Cove muestra los archivos de tus unidades de red.";
+NSFileProviderDomainUsageDescription = "Cove muestra los archivos de tu almacenamiento en la nube.";
+NSPhotoLibraryUsageDescription = "Cove muestra tu fototeca. Solo mira y copia, no cambia nada.";
+NSLocalNetworkUsageDescription = "Cove busca ordenadores y servidores que comparten archivos en tu red.";
+CFBundleName = "Cove";

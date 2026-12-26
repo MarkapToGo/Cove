@@ -1,0 +1,9 @@
+NSDesktopFolderUsageDescription = "Cove показывает файлы на вашем рабочем столе.";
+NSDocumentsFolderUsageDescription = "Cove показывает файлы в вашей папке «Документы».";
+NSDownloadsFolderUsageDescription = "Cove показывает файлы в вашей папке «Загрузки».";
+NSRemovableVolumesUsageDescription = "Cove показывает файлы на ваших внешних дисках.";
+NSNetworkVolumesUsageDescription = "Cove показывает файлы на ваших сетевых дисках.";
+NSFileProviderDomainUsageDescription = "Cove показывает файлы в вашем облачном хранилище.";
+NSPhotoLibraryUsageDescription = "Cove показывает вашу медиатеку. Он только просматривает и копирует, ничего не меняя.";
+NSLocalNetworkUsageDescription = "Cove ищет компьютеры и серверы с общими файлами в вашей сети.";
+CFBundleName = "Cove";

@@ -1,0 +1,9 @@
+NSDesktopFolderUsageDescription = "Cove 会显示你桌面上的文件。";
+NSDocumentsFolderUsageDescription = "Cove 会显示你“文稿”文件夹中的文件。";
+NSDownloadsFolderUsageDescription = "Cove 会显示你“下载”文件夹中的文件。";
+NSRemovableVolumesUsageDescription = "Cove 会显示你外置磁盘上的文件。";
+NSNetworkVolumesUsageDescription = "Cove 会显示你网络磁盘上的文件。";
+NSFileProviderDomainUsageDescription = "Cove 会显示你云存储中的文件。";
+NSPhotoLibraryUsageDescription = "Cove 会显示你的照片图库。它只查看和拷贝,不做任何更改。";
+NSLocalNetworkUsageDescription = "Cove 会查找网络中共享文件的电脑和服务器。";
+CFBundleName = "Cove";
