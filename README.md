@@ -43,7 +43,7 @@ There are also tabs, columns, tags, Zip, a shelf for collecting files, and new f
 
 ## Ten languages
 
-<img src="docs/pictures/languages.png" width="100%" alt="The word folder in ten languages: English, German, Spanish, French, Italian, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese">
+<img src="docs/pictures/languages.png" width="100%" alt="Ten folders with flags, named in each language: English, German, Spanish, French, Italian, Brazilian Portuguese, Russian, Japanese, Korean and Simplified Chinese">
 
 Cove follows the language of your Mac. You can also choose one just for Cove in **System Settings › General › Language & Region › Applications**. If a translation sounds wrong, [tell me](https://github.com/MarkapToGo/Cove/issues/new?template=3-translation.yml).
 
