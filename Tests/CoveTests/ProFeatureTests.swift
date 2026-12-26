@@ -25,7 +25,8 @@ extension AppTests.PasteTests {
         let zip = Cove.text("Archive") + ".zip"
         try await wait { exists("Ziel/" + zip) && list.selectedItems.map(\.name) == [zip] }
         list.unpackSelection(nil)
-        try await wait { exists("Ziel/" + Cove.text("Archive") + "/a.txt") }
+        // The folder is selected at the very end. Before that, there is nothing to undo yet.
+        try await wait { exists("Ziel/" + Cove.text("Archive") + "/a.txt") && list.selectedItems.map(\.name) == [Cove.text("Archive")] }
         #expect(text("Ziel/a.txt") == "alt")
         FileChanges.shared.undo(window: nil)
         try await wait { !exists("Ziel/" + Cove.text("Archive")) }
