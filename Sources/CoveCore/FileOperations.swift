@@ -1,4 +1,5 @@
 import AppKit
+import Synchronization
 
 /// Every change Cove makes to files goes through here. Blocking: call it off the main thread.
 ///
@@ -315,9 +316,7 @@ public struct FileOperations: Sendable {
             let partial = folder.appending(path: Self.partialPrefix + UUID().uuidString, directoryHint: .isDirectory)
             defer { Self.discardPartialCopy(partial) }
             guard mkdir(Self.path(partial), 0o777) == 0 else { throw Self.error(errno, folder) }
-            let isZip = archive.pathExtension.lowercased() == "zip"
-            try Self.pack(isZip ? ["-x", "-k", Self.path(archive), Self.path(partial)] : ["-xf", Self.path(archive), "-C", Self.path(partial)], cancellation, ditto: isZip)
-            Self.passOnQuarantine(from: archive, to: partial)
+            try Self.unpack(archive, to: partial, cancellation)
             let inside = try FileManager.default.contentsOfDirectory(at: partial, includingPropertiesForKeys: nil)
             guard !inside.isEmpty else { throw Problem.archiveUnreadable }
             var name = archive.deletingPathExtension()
@@ -329,6 +328,159 @@ public struct FileOperations: Sendable {
             outcome.results.append(placed)
         }
     }
+
+    /// Lists what is inside. Changes nothing. Blocking.
+    public static func contents(of archive: URL) throws -> [ArchiveItem] {
+        let process = Process(), output = Pipe()
+        process.executableURL = URL(filePath: "/usr/bin/bsdtar")
+        process.arguments = ["-cf", "-", "--format=mtree", "--options=mtree:!all,mtree:type,mtree:size,mtree:time", "@" + path(archive)]
+        process.environment = ["LC_ALL": "en_US.UTF-8"]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let list = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let items = ArchiveItem.tree(fromList: String(decoding: list, as: UTF8.self))
+        guard process.terminationStatus == 0 || !items.isEmpty else { throw Problem.archiveUnreadable }
+        return items
+    }
+
+    /// Unpacks only some items, into a temporary folder. The results are in the order of the paths. Blocking.
+    /// Copies for looking at can't be changed, so nobody writes into one and loses it.
+    public static func takeOut(_ paths: [String], from archive: URL, forLooking: Bool = false, cancellation: Cancellation = .init()) throws -> [URL] {
+        let folder = try makeTemporaryFolder()
+        do {
+            // Names are patterns here, so their special letters need a mark.
+            let patterns = paths.map { $0.replacing(/[\\*?\[\]]/) { "\\" + $0.output } }
+            try pack(["-xf", path(archive), "-C", path(folder), "--"] + patterns, cancellation)
+            passOnQuarantine(from: archive, to: folder)
+            let items = paths.map { folder.appending(path: $0) }
+            guard items.allSatisfy(exists) else { throw Problem.archiveUnreadable }
+            if forLooking { for item in items { chmod(path(item), 0o444) } }
+            return items
+        } catch {
+            discardTemporaryFolder(folder)
+            throw error
+        }
+    }
+
+    /// Puts something from a temporary folder where it was dropped. Never replaces anything.
+    public static func handOver(_ item: URL, to place: URL) throws { try FileManager.default.moveItem(at: item, to: place) }
+
+    /// Only for what makeTemporaryFolder made.
+    public static func discardTemporaryFolder(_ folder: URL) {
+        let parent = FileManager.default.temporaryDirectory.appending(path: "Cove", directoryHint: .isDirectory).standardizedFileURL.path
+        guard folder.standardizedFileURL.deletingLastPathComponent().path == parent, UUID(uuidString: folder.lastPathComponent) != nil else { return }
+        try? discardAside(folder)
+    }
+
+    /// Gives something Cove made itself the name of an unfinished copy, and clears it as one.
+    private static func discardAside(_ item: URL, beside place: URL? = nil) throws {
+        let aside = (place ?? item).deletingLastPathComponent().appending(path: partialPrefix + UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.moveItem(at: item, to: aside)
+        discardPartialCopy(aside)
+    }
+
+    /// Unpacks everything into a new folder, as fast as it goes.
+    private static func unpack(_ archive: URL, to partial: URL, _ cancellation: Cancellation) throws {
+        let isZip = archive.pathExtension.lowercased() == "zip"
+        if isZip {
+            // Many files at once. Unusual archives and broken ones are left to Apple's tool, which starts afresh.
+            do {
+                try unpackAtOnce(ZipFile(archive), quarantine: quarantine(of: archive), to: partial, cancellation)
+                return
+            } catch is ZipFile.Damaged {
+                throw Problem.archiveUnreadable
+            } catch is ZipFile.Unusual {
+                discardPartialCopy(partial)
+                guard mkdir(path(partial), 0o777) == 0 else { throw error(errno, partial) }
+            }
+        }
+        try pack(isZip ? ["-x", "-k", path(archive), path(partial)] : ["-xf", path(archive), "-C", path(partial)], cancellation, ditto: isZip)
+        passOnQuarantine(from: archive, to: partial)
+    }
+
+    /// Links come last, so nothing is ever written through one. Every file has to be new.
+    private static func unpackAtOnce(_ zip: ZipFile, quarantine: [UInt8], to folder: URL, _ cancellation: Cancellation) throws {
+        let root = path(folder).hasSuffix("/") ? path(folder) : path(folder) + "/", isExtra = { (name: String) in name.hasPrefix("__MACOSX/") }
+        var folders = Set<String>()
+        for entry in zip.entries {
+            var parts = entry.name.split(separator: "/")
+            if !entry.isFolder { parts.removeLast() }
+            while !parts.isEmpty, folders.insert(parts.joined(separator: "/")).inserted { parts.removeLast() }
+        }
+        // Shorter names first, so each folder is made before what is in it.
+        for name in folders.sorted() where mkdir(root + name, 0o777) != 0 { throw ZipFile.Unusual() }
+
+        // The largest first, so no thread is left alone with one at the end.
+        let files = zip.entries.filter { !$0.isFolder && !$0.isLink }.sorted { $0.size > $1.size }
+        let state = Mutex<(next: Int, problem: (any Error)?)>((0, nil))
+        let threads = min(max(2, ProcessInfo.processInfo.activeProcessorCount), 8, max(1, files.count))
+        DispatchQueue.concurrentPerform(iterations: threads) { _ in
+            let buffers = ZipFile.Buffers()
+            while let entry = state.withLock({ state -> ZipFile.Entry? in
+                guard state.problem == nil, state.next < files.count else { return nil }
+                defer { state.next += 1 }
+                return files[state.next]
+            }) {
+                do {
+                    let target = open(root + entry.name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o666)
+                    // Names that differ only in case, for example.
+                    guard target >= 0 else { throw errno == ENOSPC ? error(errno, folder) : ZipFile.Unusual() }
+                    defer { close(target) }
+                    try zip.unpack(entry, buffers) { piece in
+                        if cancellation.waitOrStop() { throw CancellationError() }
+                        var rest = piece
+                        while !rest.isEmpty {
+                            let wrote = Darwin.write(target, rest.baseAddress, rest.count)
+                            guard wrote > 0 else { throw error(errno, folder) }
+                            rest = UnsafeRawBufferPointer(rebasing: rest[wrote...])
+                        }
+                    }
+                    if !quarantine.isEmpty { fsetxattr(target, "com.apple.quarantine", quarantine, quarantine.count, 0, 0) }
+                    if let date = entry.date { var times = [timespec(date), timespec(date)]; futimens(target, &times) }
+                    if entry.mode & 0o777 != 0 { fchmod(target, entry.mode & 0o777) }
+                } catch {
+                    state.withLock { if $0.problem == nil { $0.problem = error } }
+                }
+            }
+        }
+        if let problem = state.withLock({ $0.problem }) { throw problem }
+        if cancellation.waitOrStop() { throw CancellationError() }
+
+        let buffers = ZipFile.Buffers()
+        for entry in zip.entries where entry.isLink {
+            guard entry.size < Int(PATH_MAX) else { throw ZipFile.Unusual() }
+            var target: [UInt8] = []
+            try zip.unpack(entry, buffers) { target += $0 }
+            guard symlink(String(decoding: target, as: UTF8.self), root + entry.name) == 0 else { throw ZipFile.Unusual() }
+            if !quarantine.isEmpty { setxattr(root + entry.name, "com.apple.quarantine", quarantine, quarantine.count, 0, XATTR_NOFOLLOW) }
+        }
+        // Finder keeps tags and the like in files of their own. They go back to where they belong.
+        for entry in zip.entries where isExtra(entry.name) && !entry.isFolder {
+            let parts = entry.name.dropFirst("__MACOSX/".count).split(separator: "/")
+            guard let last = parts.last, last.hasPrefix("._") else { continue }
+            let owner = root + (parts.dropLast() + [last.dropFirst(2)]).joined(separator: "/")
+            var info = stat()
+            guard lstat(owner, &info) == 0 else { continue }
+            let mode = info.st_mode & 0o777, times = [info.st_atimespec, info.st_mtimespec]
+            if mode & 0o200 == 0 { lchmod(owner, mode | 0o200) }
+            copyfile(root + entry.name, owner, nil, copyfile_flags_t(COPYFILE_UNPACK | COPYFILE_XATTR | COPYFILE_ACL | COPYFILE_NOFOLLOW))
+            if !quarantine.isEmpty { setxattr(owner, "com.apple.quarantine", quarantine, quarantine.count, 0, XATTR_NOFOLLOW) }
+            lchmod(owner, mode)
+            utimensat(AT_FDCWD, owner, times, AT_SYMLINK_NOFOLLOW)
+        }
+        if folders.contains("__MACOSX") { try discardAside(folder.appending(path: "__MACOSX", directoryHint: .isDirectory), beside: folder) }
+        // Folders last, from the inside out: filling them changes their date, and some may be read-only.
+        for entry in zip.entries.filter({ $0.isFolder && !isExtra($0.name) }).sorted(by: { $0.name > $1.name }) {
+            if !quarantine.isEmpty { setxattr(root + entry.name, "com.apple.quarantine", quarantine, quarantine.count, 0, 0) }
+            if let date = entry.date { utimensat(AT_FDCWD, root + entry.name, [timespec(date), timespec(date)], 0) }
+            if entry.mode & 0o777 != 0 { chmod(root + entry.name, entry.mode & 0o777) }
+        }
+    }
+
+    private static func timespec(_ date: Date) -> Darwin.timespec { Darwin.timespec(tv_sec: Int(date.timeIntervalSince1970.rounded(.down)), tv_nsec: 0) }
 
     /// Runs Apple's own packing tools, and stops or pauses them with the operation.
     private static func pack(_ arguments: [String], _ cancellation: Cancellation, ditto: Bool = false) throws {
@@ -357,11 +509,17 @@ public struct FileOperations: Sendable {
 
     /// What came from the internet still counts as such after unpacking, so macOS checks programs before they open.
     private static func passOnQuarantine(from archive: URL, to folder: URL) {
+        let value = quarantine(of: archive)
+        guard !value.isEmpty, let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return }
+        for case let item as URL in walk { setxattr(path(item), "com.apple.quarantine", value, value.count, 0, XATTR_NOFOLLOW) }
+    }
+
+    /// Empty if the file didn't come from the internet.
+    private static func quarantine(of archive: URL) -> [UInt8] {
         let name = "com.apple.quarantine", size = getxattr(path(archive), name, nil, 0, 0, 0)
-        guard size > 0 else { return }
+        guard size > 0 else { return [] }
         var value = [UInt8](repeating: 0, count: size)
-        guard getxattr(path(archive), name, &value, size, 0, 0) == size, let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return }
-        for case let item as URL in walk { setxattr(path(item), name, value, size, 0, XATTR_NOFOLLOW) }
+        return getxattr(path(archive), name, &value, size, 0, 0) == size ? value : []
     }
 
     /// Unpacks an archive into an empty folder.

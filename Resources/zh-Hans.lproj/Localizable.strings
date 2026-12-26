@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "有 %lld 个名称已被占用。";
 "%lld of %lld selected" = "已选择 %lld 项(共 %lld 项)";
 "1 item" = "1 个项目";
+"A double-click" = "双击";
 "A folder cannot be placed inside itself." = "不能将文件夹放到它自身里面。";
 "A name can have letters, numbers, spaces and . - _ + @" = "名称可包含字母、数字、空格和 . - _ + @";
 "A thin bar under its name. It turns red when a disk is almost full." = "名称下方的细条。磁盘快满时会变成红色。";
@@ -23,6 +24,7 @@
 "Add Folder…" = "添加文件夹…";
 "Add Text" = "添加文本";
 "Add a Location" = "添加位置";
+"Add to Favorites" = "添加到个人收藏";
 "Address" = "地址";
 "After Name" = "名称之后";
 "AirDrop" = "隔空投送";
@@ -31,10 +33,12 @@
 "Allowed" = "已允许";
 "Already set up in rclone" = "已在 rclone 中设置";
 "Another program has changed this file." = "另一个程序更改了此文件。";
+"App" = "App";
 "App icon" = "App 图标";
 "Appearance" = "外观";
 "Applications" = "应用程序";
 "Archive" = "归档";
+"Archives such as Zip and tar" = "Zip、tar 等归档";
 "Automatic" = "自动";
 "Back" = "后退";
 "Back to One Pane" = "返回单个面板";
@@ -69,11 +73,13 @@
 "Connect with rclone" = "使用 rclone 连接";
 "Connecting …" = "正在连接…";
 "Connects through rclone. Your files stay in the cloud and are loaded when you open them." = "通过 rclone 连接。文件保留在云端,打开时才会载入。";
+"Contents of “%@”" = "“%@”的内容";
 "Continue" = "继续";
 "Copied" = "已拷贝";
 "Copy" = "拷贝";
 "Copy Here" = "拷贝到此处";
 "Copy Path" = "拷贝路径";
+"Copy To…" = "拷贝到…";
 "Copy to Other Pane" = "拷贝到另一面板";
 "Cove can put it back under a new name. The existing item stays as it is." = "Cove 可以用新名称放回它。现有项目保持不变。";
 "Cove checks that it is the real one before using it, and keeps it in its own folder. Nothing else on your Mac is changed." = "Cove 会在使用前验证其真实性,并将它保存在自己的文件夹中。Mac 上的其他内容不会更改。";
@@ -88,6 +94,7 @@
 "Dark" = "深色";
 "Date Modified" = "修改日期";
 "Deep Blue" = "深蓝色";
+"Default App" = "默认 App";
 "Delete Permanently" = "永久删除";
 "Delete Permanently…" = "永久删除…";
 "Deleted" = "已删除";
@@ -102,6 +109,7 @@
 "Download rclone" = "下载 rclone";
 "Downloads" = "下载";
 "Drag files here to collect them" = "将文件拖到此处进行收集";
+"Drag to change the order, here or right in the sidebar." = "拖移以更改顺序，在此处或直接在边栏中均可。";
 "Drive" = "磁盘";
 "Drive Icon" = "磁盘图标";
 "Drives" = "磁盘";
@@ -126,6 +134,7 @@
 "File" = "文件";
 "File server" = "文件服务器";
 "Files" = "文件";
+"Files: %@, unpacked %@" = "文件：%@，解压缩后 %@";
 "Filter" = "过滤";
 "Filter this folder" = "过滤此文件夹";
 "Find" = "查找";
@@ -150,6 +159,7 @@
 "Hide Cove" = "隐藏 Cove";
 "Hide Hidden Files" = "不显示隐藏文件";
 "Hide Others" = "隐藏其他";
+"Hide in Sidebar" = "在边栏中隐藏";
 "Hide “%@”?" = "要隐藏“%@”吗?";
 "History" = "历史记录";
 "Home" = "个人";
@@ -181,6 +191,7 @@
 "Loading version %@ …" = "正在载入版本 %@…";
 "Locations" = "位置";
 "Locked" = "已锁定";
+"Look Inside" = "查看内容";
 "Looking for computers that share files …" = "正在查找共享文件的电脑…";
 "Looks on GitHub once a day. A new version is loaded in the background and is there the next time you open Cove." = "每天检查一次 GitHub。新版本会在后台载入,下次打开 Cove 时即可使用。";
 "Markdown File" = "Markdown 文件";
@@ -192,7 +203,9 @@
 "Move" = "移动";
 "Move Copied Items Here" = "将已拷贝的项目移到此处";
 "Move Cove to the Applications folder, so that it can update itself." = "请将 Cove 移到“应用程序”文件夹,以便它自行更新。";
+"Move Down" = "下移";
 "Move Here" = "移到此处";
+"Move Up" = "上移";
 "Move to Other Pane" = "移到另一面板";
 "Move to Trash" = "移到废纸篓";
 "NVMe Drive" = "NVMe 磁盘";
@@ -222,6 +235,7 @@
 "Nothing here matches “%@”" = "这里没有与“%@”匹配的内容";
 "Nothing is being copied." = "当前没有正在拷贝的内容。";
 "Now" = "当前";
+"Off" = "关闭";
 "Only if you already used one in rclone" = "仅当你已在 rclone 中使用过时填写";
 "Open" = "打开";
 "Open Markdown in Cove" = "在 Cove 中打开 Markdown";
@@ -233,10 +247,13 @@
 "Open in Other Pane" = "在另一面板中打开";
 "Open in Terminal" = "在终端中打开";
 "Open text files in Cove" = "在 Cove 中打开文本文件";
+"Opens it in another app" = "在其他 App 中打开";
+"Opens the folder on screen in Terminal with one click." = "点按一下即可在“终端”中打开当前文件夹。";
 "Optional" = "可选";
 "Optional. With it, macOS stops asking about each folder, and folder sizes are complete." = "可选。启用后,macOS 不再逐个文件夹询问,文件夹大小也会完整显示。";
 "Or simply quit. The new version is there the next time you open Cove." = "或直接退出。下次打开 Cove 时即为新版本。";
 "Or without rclone" = "或不使用 rclone";
+"Order of the sidebar" = "边栏顺序";
 "Other…" = "其他…";
 "Password" = "密码";
 "Paste" = "粘贴";
@@ -256,13 +273,14 @@
 "Put on Shelf" = "放到搁架";
 "Quick Jump…" = "快速跳转…";
 "Quick Look" = "快速查看";
-"Quick jump suggests them. The list stays on this Mac." = "快速跳转会建议它们。列表仅保留在这台 Mac 上。";
+"Quick jump and the sidebar suggest them. The list stays on this Mac." = "快速跳转和边栏会推荐这些文件夹。列表只保存在这台 Mac 上。";
 "Quit Cove" = "退出 Cove";
 "Quitting stops it. Finished items stay where they are." = "退出会中止操作。已完成的项目会留在原处。";
 "Read" = "阅读";
 "Read and write" = "读与写";
 "Read only" = "只读";
 "Ready to check for updates." = "可以检查更新。";
+"Recent" = "最近使用";
 "Recent folders" = "最近使用的文件夹";
 "Redo" = "重做";
 "Redo %@" = "重做%@";
@@ -271,6 +289,7 @@
 "Remembered views" = "已记住的显示方式";
 "Remove" = "移除";
 "Remove from Sidebar" = "从边栏中移除";
+"Remove from This List" = "从此列表中移除";
 "Remove the ending “.%@”?" = "要移除扩展名“.%@”吗?";
 "Rename" = "重命名";
 "Rename %lld Items" = "重命名 %lld 个项目";
@@ -282,6 +301,7 @@
 "Replace With" = "替换为";
 "Restart Now" = "立即重新启动";
 "Restore Default Favorites" = "恢复默认个人收藏";
+"Right-click an archive to unpack it or look inside, whatever is chosen here." = "无论此处如何选择，右键点按归档都可以解压缩或查看内容。";
 "S3 storage" = "S3 存储";
 "SSD" = "SSD";
 "Save" = "存储";
@@ -298,6 +318,7 @@
 "Secret key" = "私有密钥";
 "Select All" = "全选";
 "Select the files you want to rename." = "选择要重命名的文件。";
+"Selected files: %@, %@" = "已选文件：%@，%@";
 "Server" = "服务器";
 "Server address" = "服务器地址";
 "Setting up …" = "正在设置…";
@@ -311,6 +332,7 @@
 "Show in Finder" = "在访达中显示";
 "Show or Hide Sidebar" = "显示或隐藏边栏";
 "Shown while Cove is open. When it is closed, the Dock shows the first one." = "在 Cove 打开时显示。关闭后,程序坞显示第一个图标。";
+"Shows what is inside" = "显示其中的内容";
 "Side by Side" = "并排";
 "Sidebar" = "边栏";
 "Sign in in your browser, then come back here." = "请在浏览器中登录,然后返回此处。";
@@ -324,7 +346,9 @@
 "Stop and Quit" = "停止并退出";
 "Subfolders Too" = "包括子文件夹";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "关闭后,连按会用平常的 App 打开。“打开方式”始终提供两种选择。";
+"Switched off, a place is only hidden. Nothing is disconnected or deleted." = "关闭后，位置只是被隐藏，不会断开连接或删除任何内容。";
 "Tags" = "标签";
+"Terminal button beside the path" = "在路径旁显示“终端”按钮";
 "Text" = "文本";
 "Text File" = "文本文件";
 "Text and Markdown" = "文本和 Markdown";
@@ -336,6 +360,7 @@
 "The file could not be saved." = "无法存储文件。";
 "The file is no longer there." = "文件已不在原处。";
 "The file may then open in a different app, or not at all." = "文件可能会用其他 App 打开,或者根本无法打开。";
+"The folders you use most and the ones opened last. What is already in the sidebar is left out." = "您最常用和最近打开的文件夹。已在边栏中的项目不会重复显示。";
 "The free tool that connects cloud drives. %@ from rclone.org." = "用于连接云端硬盘的免费工具。%@,来自 rclone.org。";
 "The item is inside the folder it would replace." = "该项目位于它要替换的文件夹内。";
 "The item is not on a connected cloud drive, so it was not deleted." = "该项目不在已连接的云端硬盘上,因此未删除。";
@@ -366,6 +391,9 @@
 "Unfolds folders right in the sidebar. The button beside “Favorites” switches it too." = "直接在边栏中展开文件夹。“个人收藏”旁的按钮也可切换。";
 "Unknown" = "未知";
 "Unpack" = "解压缩";
+"Unpack All" = "全部解压缩";
+"Unpacks it" = "解压缩";
+"Unpacks it and moves the archive to the Trash" = "解压缩并将归档移到废纸篓";
 "Update to %@" = "更新到 %@";
 "Updates" = "更新";
 "User name" = "用户名";

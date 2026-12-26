@@ -162,7 +162,7 @@ struct WatcherTests {
 }
 
 struct SafetyTests {
-    /// Only FileOperations may change files, and it deletes in exactly two places: its own unfinished copies, and items on cloud drives.
+    /// Only FileOperations may change files, and it deletes in exactly two places: its own unfinished or temporary copies, and items on cloud drives.
     @Test func onlyOneFileChangesFiles() throws {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let changing = ["removeItem", "trashItem", "moveItem", "copyItem", "replaceItem", "createFile", "createDirectory",

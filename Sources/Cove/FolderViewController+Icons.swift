@@ -13,7 +13,7 @@ extension FolderViewController: NSCollectionViewDataSource, NSCollectionViewDele
         icons.allowsEmptySelection = true
         icons.backgroundColors = [.clear]
         icons.setAccessibilityLabel(text("Files"))
-        icons.registerForDraggedTypes([.fileURL])
+        icons.registerForDraggedTypes([.fileURL] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
         icons.setDraggingSourceOperationMask([.copy, .move, .generic], forLocal: true)
         icons.setDraggingSourceOperationMask([.copy, .move, .generic, .delete], forLocal: false)
         icons.onKey = { [weak self] in self?.handleIconKey($0) ?? false }

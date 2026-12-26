@@ -169,7 +169,7 @@ final class ColumnsView: NSScrollView, NSTableViewDataSource, NSTableViewDelegat
         table.delegate = self
         table.target = self
         table.doubleAction = #selector(doubleClicked(_:))
-        table.registerForDraggedTypes([.fileURL])
+        table.registerForDraggedTypes([.fileURL] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
         table.setDraggingSourceOperationMask([.copy, .move, .generic], forLocal: true)
         table.setDraggingSourceOperationMask([.copy, .move, .generic, .delete], forLocal: false)
         table.setAccessibilityLabel(FileManager.default.displayName(atPath: node.url.path))

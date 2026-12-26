@@ -4,9 +4,9 @@ import CoveCore
 /// Favorites and locations, like Finder's sidebar.
 final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
     private final class Section: NSObject {
-        let title: String
-        var places: [Place]
-        init(_ title: String, _ places: [Place]) { self.title = title; self.places = places }
+        let part: Settings.Part
+        var places: [Place] = []
+        init(_ part: Settings.Part) { self.part = part }
     }
 
     private final class Place: NSObject {
@@ -30,12 +30,17 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         /// Stays the same when the drive is plugged in again. Nil if its icon can't be chosen.
         var driveID: String?
         var iconChoice: String?
+        var volume: String?
+        /// Stays the same as long as it is the same place, for the order and for hiding it.
+        var id: String { volume.map { "volume:" + $0 } ?? (url.isFileURL ? url.path : url.absoluteString) }
     }
 
     nonisolated enum Kind: Sendable, Equatable {
         case folder
         /// A favorite, which the user can move and remove.
         case own
+        /// One of the folders used lately.
+        case recent
         case airDrop, network, photos, drives, trash
         case cloudDrive(name: String, isConnected: Bool)
     }
@@ -60,8 +65,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     /// Only there while a new version waits.
     let update = NSButton()
     private var updateHeight: NSLayoutConstraint?
-    private let favorites = Section(text("Favorites"), [])
-    private let locations = Section(text("Locations"), [])
+    private let favorites = Section(.favorites), recents = Section(.recents), locations = Section(.locations)
+    /// Those on screen, in the user's order.
+    private var sections: [Section] = []
     private var current: URL?
     /// The photo library or the network is on screen instead of a folder.
     var covering: Kind? { didSet { if covering != oldValue { markCurrent(current ?? .homeDirectory) } } }
@@ -83,7 +89,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         outline.dataSource = self
         outline.delegate = self
         outline.setAccessibilityLabel(text("Sidebar"))
-        outline.registerForDraggedTypes([.fileURL, Self.favorite])
+        outline.registerForDraggedTypes([.fileURL, Self.favorite, Self.location, Self.section])
         outline.setDraggingSourceOperationMask(.move, forLocal: true)
         outline.setDraggingSourceOperationMask([], forLocal: false)
         // Up and down change the place. Tab, Return and right go on to the files.
@@ -138,6 +144,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         }
         NotificationCenter.default.addObserver(self, selector: #selector(volumesChanged), name: .settingsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(volumesChanged), name: CloudDrives.changed, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(recentsChanged), name: RecentFolders.changed, object: nil)
         for name in [FileChanges.didFinish, NSApplication.didBecomeActiveNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(measureDisks), name: name, object: nil)
         }
@@ -162,25 +169,39 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
 
     @objc private func volumesChanged() { loadPlaces() }
 
+    /// A moment later, so nothing moves while someone clicks from folder to folder.
+    @objc private func recentsChanged() {
+        guard Settings.showsRecents else { return }
+        NSObject.cancelPreviousPerformRequests(withTarget: self, selector: #selector(volumesChanged), object: nil)
+        perform(#selector(volumesChanged), with: nil, afterDelay: 2)
+    }
+
     private func loadPlaces() {
         let connecting = CloudDrives.shared.connecting
         shelf.isOn = Settings.shows(Settings.shelf)
         Task {
             defer { measureDisks() }
-            let (top, bottom) = await Background.run { (Self.readFavorites(), Self.readLocations(connecting: connecting)) }
+            let use = Settings.showsRecents ? RecentFolders.use : nil, old = recents.places.map(\.info)
+            let (top, middle, bottom) = await Background.run { () -> ([PlaceInfo], [PlaceInfo], [PlaceInfo]) in
+                let top = Self.readFavorites(), bottom = Self.locations(connecting: connecting).filter { Settings.showsLocation($0.id) }
+                let middle = use.map { Self.readRecents($0, besides: top + bottom, before: old) } ?? []
+                return (top, middle, bottom)
+            }
             let isTree = Settings.showsTree
-            guard isTree != self.isTree || top != favorites.places.map(\.info) || bottom != locations.places.map(\.info) else { return }
+            let sections = Settings.parts.compactMap { part in [favorites, recents, locations].first { $0.part == part } }.filter { $0 !== recents || !middle.isEmpty }
+            guard isTree != self.isTree || sections != self.sections || middle != recents.places.map(\.info) || top != favorites.places.map(\.info) || bottom != locations.places.map(\.info) else { return }
             isMarking = true
             if self.isTree, !isTree {
-                for place in favorites.places + locations.places { outline.collapseItem(place, collapseChildren: true); place.branches = nil }
+                for place in sections.flatMap(\.places) { outline.collapseItem(place, collapseChildren: true); place.branches = nil }
             }
             self.isTree = isTree
             outline.treeStep = isTree ? 14 : 0
             favorites.places = Self.merge(top, into: favorites.places)
+            recents.places = Self.merge(middle, into: recents.places)
             locations.places = Self.merge(bottom, into: locations.places)
+            self.sections = sections
             outline.reloadData()
-            outline.expandItem(favorites)
-            outline.expandItem(locations)
+            for section in sections { outline.expandItem(section) }
             isMarking = false
             if let current { markCurrent(current) }
         }
@@ -228,7 +249,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
                 if outline.isItemExpanded(place) || place.branches?.isEmpty == true { open.append(place); visit(place.branches ?? []) } else { place.branches = nil }
             }
         }
-        visit(favorites.places + locations.places)
+        visit(sections.flatMap(\.places))
         Task { for place in open { await loadBranches(of: place) } }
     }
 
@@ -240,6 +261,24 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             .map { PlaceInfo(title: title($0), url: $0, symbol: symbols[$0.path] ?? "folder", kind: .own) }
     }
 
+    /// The folders used most and last, without those that are in the sidebar anyway.
+    nonisolated private static func readRecents(_ use: FolderUse, besides others: [PlaceInfo], before old: [PlaceInfo]) -> [PlaceInfo] {
+        let known = Set(others.map { $0.url.standardizedFileURL.path }), home = URL.homeDirectory.path
+        let best = use.best(5) { path in
+            var isFolder: ObjCBool = false
+            return !known.contains(path) && path != home && path != "/" && FileManager.default.fileExists(atPath: path, isDirectory: &isFolder) && isFolder.boolValue
+        }
+        // What is there already stays where it is, so the list doesn't jump around. New ones come on top.
+        let staying = old.map(\.url.path).filter(best.contains)
+        let urls = (best.filter { !staying.contains($0) } + staying).map { URL(filePath: $0, directoryHint: .isDirectory) }
+        let titles = urls.map(title)
+        return zip(urls, titles).map { url, name in
+            // Two with the same name say where they are.
+            let isTwice = titles.count { $0 == name } > 1
+            return PlaceInfo(title: isTwice ? "\(name) – \(title(url.deletingLastPathComponent()))" : name, url: url, symbol: "clock", kind: .recent)
+        }
+    }
+
     nonisolated private static let photosTitle = Bundle.main.localizedString(forKey: "Photo Library", value: nil, table: nil)
     nonisolated private static let networkTitle = Bundle.main.localizedString(forKey: "Network", value: nil, table: nil)
 
@@ -248,7 +287,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
 
     /// Everything with a size of its own, for the page about them. Cloud drives come last.
     nonisolated static func drives(connecting: Set<String>) -> [PlaceInfo] {
-        let all = readLocations(connecting: connecting).filter { $0.isDisk || $0.isCloudDrive }
+        let all = locations(connecting: connecting).filter { $0.isDisk || $0.isCloudDrive }
         return all.filter { !$0.isCloudDrive } + all.filter(\.isCloudDrive)
     }
 
@@ -270,6 +309,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             outline.noteHeightOfRows(withIndexesChanged: rows)
         }
     }
+
+    /// Every location in the user's order, the hidden ones too.
+    nonisolated static func locations(connecting: Set<String>) -> [PlaceInfo] { Settings.arranged(readLocations(connecting: connecting)) }
 
     nonisolated private static func readLocations(connecting: Set<String>) -> [PlaceInfo] {
         let files = FileManager.default
@@ -309,12 +351,13 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             guard let values = try? url.resourceValues(forKeys: keys), values.volumeIsBrowsable != false else { continue }
             let showsKind = values.volumeIsLocal != false && Settings.shows(Settings.driveIcons)
             // Some formats have no number of their own.
-            let id = showsKind ? values.volumeUUIDString ?? "\(values.volumeLocalizedName ?? url.lastPathComponent) \(values.volumeTotalCapacity ?? 0)" : nil
+            let volume = values.volumeUUIDString ?? "\(values.volumeLocalizedName ?? url.lastPathComponent) \(values.volumeTotalCapacity ?? 0)"
+            let id = showsKind ? volume : nil
             let choice = id.flatMap(Settings.driveChoice), kind = showsKind ? DriveKind.of(url) : nil
             let symbol = values.volumeIsLocal == false ? "network" : choice ?? kind.map(Glyph.symbol) ?? (values.volumeIsInternal == true ? "internaldrive" : "externaldrive")
             let canEject = values.volumeIsRootFileSystem != true
                 && (values.volumeIsEjectable == true || values.volumeIsRemovable == true || values.volumeIsInternal != true)
-            places.append(PlaceInfo(title: values.volumeLocalizedName ?? url.lastPathComponent, url: url, symbol: symbol, canEject: canEject, isDisk: true, driveID: id, iconChoice: choice))
+            places.append(PlaceInfo(title: values.volumeLocalizedName ?? url.lastPathComponent, url: url, symbol: symbol, canEject: canEject, isDisk: true, driveID: id, iconChoice: choice, volume: volume))
         }
         if Settings.shows(Settings.network) { places.append(PlaceInfo(title: networkTitle, url: URL(string: "cove:network")!, symbol: "network", kind: .network)) }
         if Settings.shows(Settings.trash) { places.append(PlaceInfo(title: trashTitle, url: URL(string: "cove:trash")!, symbol: "trash", kind: .trash)) }
@@ -342,7 +385,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     }
 
     /// For quick jump.
-    var places: [(String, URL)] { (favorites.places + locations.places).filter(\.info.isPlace).map { ($0.info.title, $0.info.url) } }
+    var places: [(String, URL)] { (sections.flatMap(\.places)).filter(\.info.isPlace).map { ($0.info.title, $0.info.url) } }
 
     func takeFocus() -> Bool {
         guard !view.isHiddenOrHasHiddenAncestor, view.frame.width > 1 else { return false }
@@ -355,10 +398,15 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
 
     func fill(_ menu: NSMenu, row: Int) {
         menu.removeAllItems()
-        if outline.item(atRow: row) as? Section === favorites {
-            for (title, action) in [("Add Folder…", #selector(addFolder(_:))), ("Restore Default Favorites", #selector(restoreFavorites(_:)))] {
+        if let section = outline.item(atRow: row) as? Section, let index = sections.firstIndex(of: section) {
+            var items: [(String, Selector)] = section === favorites ? [("Add Folder…", #selector(addFolder(_:))), ("Restore Default Favorites", #selector(restoreFavorites(_:)))] : []
+            if section === recents { items.append(("Hide in Sidebar", #selector(hideRecents(_:)))) }
+            if index > 0 { items.append(("Move Up", #selector(moveSectionUp(_:)))) }
+            if index < sections.count - 1 { items.append(("Move Down", #selector(moveSectionDown(_:)))) }
+            for (title, action) in items {
                 let item = menu.addItem(withTitle: text(title), action: action, keyEquivalent: "")
                 item.target = self
+                item.representedObject = section
                 item.showIcon(for: title)
             }
             return
@@ -377,6 +425,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         }
         if place.info.canEject { add("Eject", #selector(ejectPlace(_:))) }
         if place.info.kind == .own { add("Remove from Sidebar", #selector(removePlace(_:))) }
+        if place.info.kind == .recent {
+            add("Add to Favorites", #selector(keepRecent(_:)))
+            add("Remove from This List", #selector(removePlace(_:)))
+        }
+        if locations.places.contains(place), !place.info.isCloudDrive { add("Hide in Sidebar", #selector(hidePlace(_:))) }
         if let id = place.info.driveID {
             let item = menu.addItem(withTitle: text("Drive Icon"), action: nil, keyEquivalent: "")
             item.showIcon(for: "Drive Icon")
@@ -418,7 +471,25 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     @objc private func removePlace(_ sender: NSMenuItem) {
         guard let place = sender.representedObject as? Place else { return }
         if case .cloudDrive(let name, _) = place.info.kind { CloudDrives.saved.removeAll { $0.name == name }; return }
+        if place.info.kind == .recent { RecentFolders.forget(place.info.url); loadPlaces(); return }
         Settings.favorites.removeAll { $0.path == place.info.url.path }
+    }
+
+    @objc private func keepRecent(_ sender: NSMenuItem) { if let place = sender.representedObject as? Place { Settings.insertFavorites([place.info.url], before: nil) } }
+    /// It comes back in the settings.
+    @objc private func hidePlace(_ sender: NSMenuItem) { if let place = sender.representedObject as? Place { Settings.showLocation(place.info.id, false) } }
+    @objc private func hideRecents(_ sender: Any?) {
+        UserDefaults.standard.set(false, forKey: Settings.recents)
+        NotificationCenter.default.post(name: .settingsChanged, object: nil)
+    }
+
+    @objc private func moveSectionUp(_ sender: NSMenuItem) { if let section = sender.representedObject as? Section, let index = sections.firstIndex(of: section) { move(section, to: index - 1) } }
+    @objc private func moveSectionDown(_ sender: NSMenuItem) { if let section = sender.representedObject as? Section, let index = sections.firstIndex(of: section) { move(section, to: index + 2) } }
+
+    /// To the gap before the section with this number.
+    private func move(_ section: Section, to index: Int) {
+        let next = sections.indices.contains(index) ? sections[index].part.rawValue : nil
+        Settings.parts = Order.move(section.part.rawValue, before: next, in: Settings.parts.map(\.rawValue)).compactMap(Settings.Part.init)
     }
 
     @objc private func connectPlace(_ sender: NSMenuItem) { if let place = sender.representedObject as? Place { choose(place) } }
@@ -447,7 +518,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
 
     func choose(_ info: PlaceInfo) {
         switch info.kind {
-        case .folder, .own: onSelect?(info.url)
+        case .folder, .own, .recent: onSelect?(info.url)
         case .trash: onTrash?()
         case .drives: onDrives?()
         case .airDrop: onAirDrop?([])
@@ -488,15 +559,26 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         }
     }
 
-    // MARK: Arranging the favorites
+    // MARK: Arranging the sidebar
 
-    private static let favorite = NSPasteboard.PasteboardType("app.cove.favorite")
+    private static let favorite = NSPasteboard.PasteboardType("app.cove.favorite"), location = NSPasteboard.PasteboardType("app.cove.location"), section = NSPasteboard.PasteboardType("app.cove.section")
 
     func outlineView(_ view: NSOutlineView, pasteboardWriterForItem item: Any) -> (any NSPasteboardWriting)? {
-        guard let place = item as? Place, place.info.kind == .own else { return nil }
         let writer = NSPasteboardItem()
-        writer.setString(place.info.url.path, forType: Self.favorite)
+        if let section = item as? Section { writer.setString(section.part.rawValue, forType: Self.section); return writer }
+        guard let place = item as? Place else { return nil }
+        if place.info.kind == .own { writer.setString(place.info.url.path, forType: Self.favorite) }
+        else if locations.places.contains(place) { writer.setString(place.info.id, forType: Self.location) }
+        else { return nil }
         return writer
+    }
+
+    /// A section goes before or behind the one it is held over, whichever moves it.
+    private func gap(for section: String, over item: Any?, index: Int) -> Int? {
+        guard let from = sections.firstIndex(where: { $0.part.rawValue == section }) else { return nil }
+        guard let item else { return index >= 0 ? index : nil }
+        guard let over = item as? Section ?? (item as? Place).flatMap({ place in sections.first { $0.places.contains(place.root) } }), let to = sections.firstIndex(of: over) else { return nil }
+        return to > from ? to + 1 : to
     }
 
     /// What would become a favorite if it was dropped between two of them.
@@ -510,6 +592,15 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     // MARK: Dropping files on a place
 
     func outlineView(_ view: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int) -> NSDragOperation {
+        if let section = info.draggingPasteboard.string(forType: Self.section) {
+            guard let gap = gap(for: section, over: item, index: index) else { return [] }
+            view.setDropItem(nil, dropChildIndex: gap)
+            return .move
+        }
+        if info.draggingPasteboard.string(forType: Self.location) != nil {
+            if let place = item as? Place, let index = locations.places.firstIndex(of: place) { view.setDropItem(locations, dropChildIndex: index); return .move }
+            return item as? Section === locations && index >= 0 ? .move : []
+        }
         let isArranging = info.draggingPasteboard.string(forType: Self.favorite) != nil
         if isArranging, let place = item as? Place, let index = favorites.places.firstIndex(of: place) {
             view.setDropItem(favorites, dropChildIndex: index)
@@ -526,6 +617,16 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     }
 
     func outlineView(_ view: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
+        if let name = info.draggingPasteboard.string(forType: Self.section) {
+            guard item == nil, index >= 0, let section = sections.first(where: { $0.part.rawValue == name }) else { return false }
+            move(section, to: index)
+            return true
+        }
+        if let id = info.draggingPasteboard.string(forType: Self.location) {
+            guard item as? Section === locations, index >= 0 else { return false }
+            Settings.arrangeLocations(Order.move(id, before: locations.places.indices.contains(index) ? locations.places[index].info.id : nil, in: locations.places.map(\.info.id)))
+            return true
+        }
         if item as? Section === favorites, index >= 0 {
             let urls = arriving(info).urls
             Settings.insertFavorites(urls, before: favorites.places.indices.contains(index) ? favorites.places[index].info.url : nil)
@@ -552,11 +653,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     // MARK: Outline
 
     func outlineView(_ view: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-        (item as? Section)?.places.count ?? (item as? Place)?.branches?.count ?? (item == nil ? 2 : 0)
+        (item as? Section)?.places.count ?? (item as? Place)?.branches?.count ?? (item == nil ? sections.count : 0)
     }
 
     func outlineView(_ view: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-        (item as? Section)?.places[index] ?? (item as? Place)?.branches?[index] ?? (index == 0 ? favorites : locations)
+        (item as? Section)?.places[index] ?? (item as? Place)?.branches?[index] ?? sections[index]
     }
 
     func outlineView(_ view: NSOutlineView, isItemExpandable item: Any) -> Bool {
@@ -590,9 +691,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             if place.info.isConnecting { cell.spinner.startAnimation(nil) } else { cell.spinner.stopAnimation(nil) }
             cell.end?.constant = cell.eject.isHidden && !place.info.isConnecting ? -4 : -20
             cell.show(spaces[place.info.url])
+            if place.info.kind == .recent { cell.toolTip = (place.info.url.path as NSString).abbreviatingWithTildeInPath }
         } else {
-            cell.textField?.stringValue = (item as? Section)?.title ?? ""
-            cell.add.isHidden = false
+            cell.textField?.stringValue = (item as? Section)?.part.title ?? ""
+            cell.add.isHidden = item as? Section === recents
             cell.add.toolTip = text(item as? Section === favorites ? "Add Folder…" : "Add a Location")
             cell.add.setAccessibilityLabel(cell.add.toolTip)
             cell.tree.isHidden = item as? Section !== favorites
@@ -723,7 +825,7 @@ extension SidebarViewController.PlaceInfo {
     /// Something with files to show right now.
     nonisolated var isPlace: Bool {
         switch kind {
-        case .folder, .own: true
+        case .folder, .own, .recent: true
         case .cloudDrive(_, let isConnected): isConnected
         case .airDrop, .network, .photos, .drives, .trash: false
         }

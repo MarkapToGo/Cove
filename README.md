@@ -41,7 +41,7 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 - **Free space:** All disks on one page
 - **Shelf:** Collect files, move them once
 - **Tags:** The same colors as Finder
-- **Zip:** Pack and unpack in place
+- **Zip:** Pack, unpack or look inside
 - **New files:** Text, Word, Excel and more
 - **Copy queue:** Pause it, see the time left
 - **AirDrop and network:** Computers near you

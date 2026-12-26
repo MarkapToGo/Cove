@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "%lld names are taken by now.";
 "%lld of %lld selected" = "%lld of %lld selected";
 "1 item" = "1 item";
+"A double-click" = "A double-click";
 "A folder cannot be placed inside itself." = "A folder cannot be placed inside itself.";
 "A name can have letters, numbers, spaces and . - _ + @" = "A name can have letters, numbers, spaces and . - _ + @";
 "A thin bar under its name. It turns red when a disk is almost full." = "A thin bar under its name. It turns red when a disk is almost full.";
@@ -23,6 +24,7 @@
 "Add Folder…" = "Add Folder…";
 "Add Text" = "Add Text";
 "Add a Location" = "Add a Location";
+"Add to Favorites" = "Add to Favorites";
 "Address" = "Address";
 "After Name" = "After Name";
 "AirDrop" = "AirDrop";
@@ -31,10 +33,12 @@
 "Allowed" = "Allowed";
 "Already set up in rclone" = "Already set up in rclone";
 "Another program has changed this file." = "Another program has changed this file.";
+"App" = "App";
 "App icon" = "App icon";
 "Appearance" = "Appearance";
 "Applications" = "Applications";
 "Archive" = "Archive";
+"Archives such as Zip and tar" = "Archives such as Zip and tar";
 "Automatic" = "Automatic";
 "Back" = "Back";
 "Back to One Pane" = "Back to One Pane";
@@ -69,11 +73,13 @@
 "Connect with rclone" = "Connect with rclone";
 "Connecting …" = "Connecting …";
 "Connects through rclone. Your files stay in the cloud and are loaded when you open them." = "Connects through rclone. Your files stay in the cloud and are loaded when you open them.";
+"Contents of “%@”" = "Contents of “%@”";
 "Continue" = "Continue";
 "Copied" = "Copied";
 "Copy" = "Copy";
 "Copy Here" = "Copy Here";
 "Copy Path" = "Copy Path";
+"Copy To…" = "Copy To…";
 "Copy to Other Pane" = "Copy to Other Pane";
 "Cove can put it back under a new name. The existing item stays as it is." = "Cove can put it back under a new name. The existing item stays as it is.";
 "Cove checks that it is the real one before using it, and keeps it in its own folder. Nothing else on your Mac is changed." = "Cove checks that it is the real one before using it, and keeps it in its own folder. Nothing else on your Mac is changed.";
@@ -88,6 +94,7 @@
 "Dark" = "Dark";
 "Date Modified" = "Date Modified";
 "Deep Blue" = "Deep Blue";
+"Default App" = "Default App";
 "Delete Permanently" = "Delete Permanently";
 "Delete Permanently…" = "Delete Permanently…";
 "Deleted" = "Deleted";
@@ -102,6 +109,7 @@
 "Download rclone" = "Download rclone";
 "Downloads" = "Downloads";
 "Drag files here to collect them" = "Drag files here to collect them";
+"Drag to change the order, here or right in the sidebar." = "Drag to change the order, here or right in the sidebar.";
 "Drive" = "Drive";
 "Drive Icon" = "Drive Icon";
 "Drives" = "Drives";
@@ -126,6 +134,7 @@
 "File" = "File";
 "File server" = "File server";
 "Files" = "Files";
+"Files: %@, unpacked %@" = "Files: %@, unpacked %@";
 "Filter" = "Filter";
 "Filter this folder" = "Filter this folder";
 "Find" = "Find";
@@ -150,6 +159,7 @@
 "Hide Cove" = "Hide Cove";
 "Hide Hidden Files" = "Hide Hidden Files";
 "Hide Others" = "Hide Others";
+"Hide in Sidebar" = "Hide in Sidebar";
 "Hide “%@”?" = "Hide “%@”?";
 "History" = "History";
 "Home" = "Home";
@@ -181,6 +191,7 @@
 "Loading version %@ …" = "Loading version %@ …";
 "Locations" = "Locations";
 "Locked" = "Locked";
+"Look Inside" = "Look Inside";
 "Looking for computers that share files …" = "Looking for computers that share files …";
 "Looks on GitHub once a day. A new version is loaded in the background and is there the next time you open Cove." = "Looks on GitHub once a day. A new version is loaded in the background and is there the next time you open Cove.";
 "Markdown File" = "Markdown File";
@@ -192,7 +203,9 @@
 "Move" = "Move";
 "Move Copied Items Here" = "Move Copied Items Here";
 "Move Cove to the Applications folder, so that it can update itself." = "Move Cove to the Applications folder, so that it can update itself.";
+"Move Down" = "Move Down";
 "Move Here" = "Move Here";
+"Move Up" = "Move Up";
 "Move to Other Pane" = "Move to Other Pane";
 "Move to Trash" = "Move to Trash";
 "NVMe Drive" = "NVMe Drive";
@@ -222,6 +235,7 @@
 "Nothing here matches “%@”" = "Nothing here matches “%@”";
 "Nothing is being copied." = "Nothing is being copied.";
 "Now" = "Now";
+"Off" = "Off";
 "Only if you already used one in rclone" = "Only if you already used one in rclone";
 "Open" = "Open";
 "Open Markdown in Cove" = "Open Markdown in Cove";
@@ -233,10 +247,13 @@
 "Open in Other Pane" = "Open in Other Pane";
 "Open in Terminal" = "Open in Terminal";
 "Open text files in Cove" = "Open text files in Cove";
+"Opens it in another app" = "Opens it in another app";
+"Opens the folder on screen in Terminal with one click." = "Opens the folder on screen in Terminal with one click.";
 "Optional" = "Optional";
 "Optional. With it, macOS stops asking about each folder, and folder sizes are complete." = "Optional. With it, macOS stops asking about each folder, and folder sizes are complete.";
 "Or simply quit. The new version is there the next time you open Cove." = "Or simply quit. The new version is there the next time you open Cove.";
 "Or without rclone" = "Or without rclone";
+"Order of the sidebar" = "Order of the sidebar";
 "Other…" = "Other…";
 "Password" = "Password";
 "Paste" = "Paste";
@@ -256,13 +273,14 @@
 "Put on Shelf" = "Put on Shelf";
 "Quick Jump…" = "Quick Jump…";
 "Quick Look" = "Quick Look";
-"Quick jump suggests them. The list stays on this Mac." = "Quick jump suggests them. The list stays on this Mac.";
+"Quick jump and the sidebar suggest them. The list stays on this Mac." = "Quick jump and the sidebar suggest them. The list stays on this Mac.";
 "Quit Cove" = "Quit Cove";
 "Quitting stops it. Finished items stay where they are." = "Quitting stops it. Finished items stay where they are.";
 "Read" = "Read";
 "Read and write" = "Read and write";
 "Read only" = "Read only";
 "Ready to check for updates." = "Ready to check for updates.";
+"Recent" = "Recent";
 "Recent folders" = "Recent folders";
 "Redo" = "Redo";
 "Redo %@" = "Redo %@";
@@ -271,6 +289,7 @@
 "Remembered views" = "Remembered views";
 "Remove" = "Remove";
 "Remove from Sidebar" = "Remove from Sidebar";
+"Remove from This List" = "Remove from This List";
 "Remove the ending “.%@”?" = "Remove the ending “.%@”?";
 "Rename" = "Rename";
 "Rename %lld Items" = "Rename %lld Items";
@@ -282,6 +301,7 @@
 "Replace With" = "Replace With";
 "Restart Now" = "Restart Now";
 "Restore Default Favorites" = "Restore Default Favorites";
+"Right-click an archive to unpack it or look inside, whatever is chosen here." = "Right-click an archive to unpack it or look inside, whatever is chosen here.";
 "S3 storage" = "S3 storage";
 "SSD" = "SSD";
 "Save" = "Save";
@@ -298,6 +318,7 @@
 "Secret key" = "Secret key";
 "Select All" = "Select All";
 "Select the files you want to rename." = "Select the files you want to rename.";
+"Selected files: %@, %@" = "Selected files: %@, %@";
 "Server" = "Server";
 "Server address" = "Server address";
 "Setting up …" = "Setting up …";
@@ -311,6 +332,7 @@
 "Show in Finder" = "Show in Finder";
 "Show or Hide Sidebar" = "Show or Hide Sidebar";
 "Shown while Cove is open. When it is closed, the Dock shows the first one." = "Shown while Cove is open. When it is closed, the Dock shows the first one.";
+"Shows what is inside" = "Shows what is inside";
 "Side by Side" = "Side by Side";
 "Sidebar" = "Sidebar";
 "Sign in in your browser, then come back here." = "Sign in in your browser, then come back here.";
@@ -324,7 +346,9 @@
 "Stop and Quit" = "Stop and Quit";
 "Subfolders Too" = "Subfolders Too";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Switched off, a double-click opens them in their usual app. “Open With” always offers both.";
+"Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Switched off, a place is only hidden. Nothing is disconnected or deleted.";
 "Tags" = "Tags";
+"Terminal button beside the path" = "Terminal button beside the path";
 "Text" = "Text";
 "Text File" = "Text File";
 "Text and Markdown" = "Text and Markdown";
@@ -336,6 +360,7 @@
 "The file could not be saved." = "The file could not be saved.";
 "The file is no longer there." = "The file is no longer there.";
 "The file may then open in a different app, or not at all." = "The file may then open in a different app, or not at all.";
+"The folders you use most and the ones opened last. What is already in the sidebar is left out." = "The folders you use most and the ones opened last. What is already in the sidebar is left out.";
 "The free tool that connects cloud drives. %@ from rclone.org." = "The free tool that connects cloud drives. %@ from rclone.org.";
 "The item is inside the folder it would replace." = "The item is inside the folder it would replace.";
 "The item is not on a connected cloud drive, so it was not deleted." = "The item is not on a connected cloud drive, so it was not deleted.";
@@ -366,6 +391,9 @@
 "Unfolds folders right in the sidebar. The button beside “Favorites” switches it too." = "Unfolds folders right in the sidebar. The button beside “Favorites” switches it too.";
 "Unknown" = "Unknown";
 "Unpack" = "Unpack";
+"Unpack All" = "Unpack All";
+"Unpacks it" = "Unpacks it";
+"Unpacks it and moves the archive to the Trash" = "Unpacks it and moves the archive to the Trash";
 "Update to %@" = "Update to %@";
 "Updates" = "Updates";
 "User name" = "User name";

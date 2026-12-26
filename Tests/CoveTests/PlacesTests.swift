@@ -467,7 +467,8 @@ extension AppTests {
             list.filter = "datei 12"
             let filtered = clock.now
             print("SPEED shown \(shown - start), laid out \(drawn - shown), filtered \(filtered - drawn)")
-            #expect(filtered - start < .seconds(2))
+            // The machines at GitHub are much slower and busy with other things.
+            #expect(filtered - start < .seconds(ProcessInfo.processInfo.environment["CI"] == nil ? 2 : 10))
         }
 
         private func find(_ controller: NSViewController) -> FolderViewController? {

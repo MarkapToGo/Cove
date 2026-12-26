@@ -12,6 +12,24 @@ extension NSPasteboard {
         setString(urls.map { $0.path(percentEncoded: false) }.map { $0.count > 1 && $0.hasSuffix("/") ? String($0.dropLast()) : $0 }.joined(separator: "\n"), forType: .string)
     }
 
+    var hasPromises: Bool { canReadObject(forClasses: [NSFilePromiseReceiver.self]) }
+
+    /// Waits for files that are only made now, in a temporary folder.
+    func receivePromises() async -> (files: [URL], folder: URL)? {
+        guard let promises = readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver], !promises.isEmpty,
+              let folder = try? FileOperations.makeTemporaryFolder() else { return nil }
+        let queue = OperationQueue(), count = promises.reduce(0) { $0 + max(1, $1.fileTypes.count) }
+        let (stream, arrived) = AsyncStream.makeStream(of: URL?.self)
+        for promise in promises { promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { @Sendable url, error in arrived.yield(error == nil ? url : nil) } }
+        var files: [URL] = [], answers = 0
+        for await url in stream {
+            if let url { files.append(url) }
+            answers += 1
+            if answers == count { break }
+        }
+        return (files, folder)
+    }
+
     var hasFiles: Bool { canReadObject(forClasses: [NSURL.self], options: Self.onlyFiles) }
 
     var files: [URL] {
@@ -76,6 +94,8 @@ final class DropRules {
             urls = info.draggingPasteboard.files
             verdicts.removeAll()
         }
+        // Not files yet, but the other side will make them: photos, attachments, things inside an archive.
+        if urls.isEmpty, info.draggingPasteboard.hasPromises { return info.draggingSourceOperationMask.contains(.copy) ? .copy : [] }
         guard !urls.isEmpty else { return [] }
         // This is asked again at every mouse movement, so look at the disk only once per folder.
         let verdict = verdicts[folder.path] ?? look(at: folder)

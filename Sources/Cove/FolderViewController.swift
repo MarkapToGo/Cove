@@ -164,7 +164,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         iconMenu.delegate = self
         icons.menu = iconMenu
         setUpIcons()
-        outline.registerForDraggedTypes([.fileURL])
+        outline.registerForDraggedTypes([.fileURL] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
         outline.setDraggingSourceOperationMask([.copy, .move, .generic], forLocal: true)
         outline.setDraggingSourceOperationMask([.copy, .move, .generic, .delete], forLocal: false)
 
@@ -188,6 +188,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         showOnlyCurrentView()
 
         pathBar.onGo = { [weak self] in self?.onOpenFolder?($0) }
+        pathBar.onTerminal = { [weak self] in self?.openTerminal(at: $0) }
         pathBar.onReveal = { [weak self] in self?.onRevealFile?($0) }
         pathBar.onLeave = { [weak self] in
             guard let self else { return }
@@ -804,7 +805,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         let groups: [[(String, Selector)]] = [
             [("Open", #selector(openSelection(_:)))] + openInTab + openBeside + [("Quick Look", #selector(toggleQuickLook(_:))), ("Show in Finder", #selector(showInFinder(_:))), ("Open in Terminal", #selector(openTerminal(_:)))],
             (Settings.cutsFiles ? [("Cut", #selector(cut(_:)))] : []) + [("Copy", #selector(copy(_:))), ("Copy Path", #selector(copyPath(_:)))] + (Settings.shows(Settings.shelf) ? [("Put on Shelf", #selector(putOnShelf(_:)))] : []) + [("Duplicate", #selector(duplicateSelection(_:))), ("Rename", #selector(renameSelection(_:)))],
-            (nodes.allSatisfy { FileOperations.isArchive($0.url) && $0.item?.isFolder == false } ? [("Unpack", #selector(unpackSelection(_:)))] : []) + [("Compress", #selector(compressSelection(_:))), ("Get Info", #selector(showInfo(_:)))],
+            (nodes.allSatisfy { FileOperations.isArchive($0.url) && $0.item?.isFolder == false } ? [("Unpack", #selector(unpackSelection(_:))), ("Look Inside", #selector(lookInside(_:)))] : []) + [("Compress", #selector(compressSelection(_:))), ("Get Info", #selector(showInfo(_:)))],
         ] + across + [
             [(nodes.contains { CloudDrives.holds($0.url) } ? "Delete Permanently…" : "Move to Trash", #selector(trashSelection(_:)))],
         ]
@@ -905,6 +906,35 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         Task { reveal(await FileChanges.shared.extract(urls, window: window)) }
     }
 
+    @objc func lookInside(_ sender: Any?) { look(inside: urls(for: sender).filter(FileOperations.isArchive)) }
+
+    private func look(inside archives: [URL]) {
+        for url in archives { ArchiveWindows.shared.show(url, beside: view.window) { [weak self] in self?.reveal($0) } }
+    }
+
+    /// A double-click on archives does what the user chose.
+    func openArchives(_ urls: [URL]) {
+        let window = view.window
+        switch Settings.archiveAction {
+        case .unpack: Task { reveal(await FileChanges.shared.extract(urls, window: window)) }
+        case .unpackAndTrash:
+            Task {
+                var made: [URL] = [], done: [URL] = []
+                for url in urls {
+                    let results = await FileChanges.shared.extract([url], window: window)
+                    made += results
+                    // Cloud drives have no Trash. There the archive stays.
+                    if !results.isEmpty, !CloudDrives.holds(url) { done.append(url) }
+                }
+                if !done.isEmpty { await FileChanges.shared.delete(done, window: window) }
+                reveal(made)
+            }
+        case .look: look(inside: urls)
+        case .app:
+            if let app = Settings.archiveApp { open(urls, with: app) } else { for url in urls where !NSWorkspace.shared.open(url) { NSSound.beep() } }
+        }
+    }
+
     @objc func showInfo(_ sender: Any?) {
         let items = nodes(for: sender).compactMap(\.item)
         // Nothing chosen: about the folder itself.
@@ -948,6 +978,10 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     @objc func openTerminal(_ sender: Any?) {
         let node = nodes(for: sender).first
         let folder = node?.item?.isFolder == true ? node!.url : node?.url.deletingLastPathComponent() ?? workFolder
+        openTerminal(at: folder)
+    }
+
+    func openTerminal(at folder: URL) {
         guard let terminal = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { NSSound.beep(); return }
         open([folder], with: terminal)
     }
@@ -985,7 +1019,9 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             }
             guard !inTabs else { return }
             let text = Settings.shows(Settings.textEditor), markdown = Settings.shows(Settings.markdown)
-            for (url, folder) in resolved where folder == nil {
+            let archives = resolved.filter { $0.1 == nil && FileOperations.isArchive($0.0) }.map(\.0)
+            if !archives.isEmpty { openArchives(archives) }
+            for (url, folder) in resolved where folder == nil && !archives.contains(url) {
                 if text || markdown, await Background.run({ TextEditors.wants(url, text: text, markdown: markdown) }), await TextEditors.shared.show(url, beside: view.window) { continue }
                 if !NSWorkspace.shared.open(url) { NSSound.beep() }
             }
@@ -1169,6 +1205,15 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     func accept(_ info: any NSDraggingInfo, into folder: URL) -> Bool {
         let operation = dropRules.operation(for: info, into: folder), urls = info.draggingPasteboard.files
         guard !operation.isEmpty else { return false }
+        if urls.isEmpty {
+            let pasteboard = info.draggingPasteboard
+            Task {
+                guard let (files, temporary) = await pasteboard.receivePromises() else { return }
+                if !files.isEmpty { reveal(await FileChanges.shared.transfer(files, to: folder, move: false, window: view.window)) }
+                await Background.run { FileOperations.discardTemporaryFolder(temporary) }
+            }
+            return true
+        }
         Task { reveal(await FileChanges.shared.transfer(urls, to: folder, move: operation == .move, window: view.window)) }
         return true
     }

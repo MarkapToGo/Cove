@@ -10,9 +10,39 @@ enum RecentFolders {
         let path = url.path(percentEncoded: false)
         let others = all.map { $0.path(percentEncoded: false) }.filter { $0 != path }
         UserDefaults.standard.set(Array(([path] + others).prefix(60)), forKey: key)
+        // The Trash is no folder anyone works in.
+        guard !url.pathComponents.contains(".Trash") else { return }
+        use.visit(url.path)
+        UserDefaults.standard.set(use.saved, forKey: useKey)
+        NotificationCenter.default.post(name: changed, object: nil)
     }
 
-    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+    static func clear() {
+        UserDefaults.standard.removeObject(forKey: key)
+        UserDefaults.standard.removeObject(forKey: useKey)
+        use = FolderUse()
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
+
+    // MARK: For the sidebar
+
+    static let changed = Notification.Name("CoveRecentFoldersChanged")
+    private static let useKey = "FolderUse"
+    /// How much each folder is used.
+    private(set) static var use: FolderUse = {
+        if let saved = UserDefaults.standard.dictionary(forKey: useKey) as? [String: [Double]] { return FolderUse(saved: saved) }
+        // The first time: from the list for quick jump, so the section isn't empty.
+        var use = FolderUse()
+        for (index, url) in all.enumerated().reversed() { use.visit(url.path, at: .now.addingTimeInterval(-3600 * Double(index + 1))) }
+        return use
+    }()
+
+    static func forget(_ url: URL) {
+        use.forget(url.path)
+        UserDefaults.standard.set(use.saved, forKey: useKey)
+        UserDefaults.standard.set(all.filter { $0.path != url.path }.map { $0.path(percentEncoded: false) }, forKey: key)
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
 }
 
 /// ⌘K: type a few letters to go to any folder or run any command.

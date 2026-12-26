@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "%lld個の名前はすでに使われています。";
 "%lld of %lld selected" = "%lld/%lld項目を選択";
 "1 item" = "1項目";
+"A double-click" = "ダブルクリック";
 "A folder cannot be placed inside itself." = "フォルダをそれ自身の中に入れることはできません。";
 "A name can have letters, numbers, spaces and . - _ + @" = "名前には文字、数字、スペース、. - _ + @ を使えます";
 "A thin bar under its name. It turns red when a disk is almost full." = "名前の下に細いバーを表示します。空きが少なくなると赤くなります。";
@@ -23,6 +24,7 @@
 "Add Folder…" = "フォルダを追加…";
 "Add Text" = "テキストを追加";
 "Add a Location" = "場所を追加";
+"Add to Favorites" = "よく使う項目に追加";
 "Address" = "アドレス";
 "After Name" = "名前の後";
 "AirDrop" = "AirDrop";
@@ -31,10 +33,12 @@
 "Allowed" = "許可済み";
 "Already set up in rclone" = "rcloneで設定済み";
 "Another program has changed this file." = "別のプログラムがこのファイルを変更しました。";
+"App" = "アプリ";
 "App icon" = "アプリのアイコン";
 "Appearance" = "外観";
 "Applications" = "アプリケーション";
 "Archive" = "アーカイブ";
+"Archives such as Zip and tar" = "Zipやtarなどのアーカイブ";
 "Automatic" = "自動";
 "Back" = "戻る";
 "Back to One Pane" = "1画面に戻す";
@@ -69,11 +73,13 @@
 "Connect with rclone" = "rcloneで接続";
 "Connecting …" = "接続中…";
 "Connects through rclone. Your files stay in the cloud and are loaded when you open them." = "rcloneで接続します。ファイルはクラウドに残り、開くときに読み込まれます。";
+"Contents of “%@”" = "“%@”の内容";
 "Continue" = "続ける";
 "Copied" = "コピーしました";
 "Copy" = "コピー";
 "Copy Here" = "ここにコピー";
 "Copy Path" = "パスをコピー";
+"Copy To…" = "コピー先を選択…";
 "Copy to Other Pane" = "もう一方の画面にコピー";
 "Cove can put it back under a new name. The existing item stays as it is." = "新しい名前で元に戻せます。すでにある項目はそのまま残ります。";
 "Cove checks that it is the real one before using it, and keeps it in its own folder. Nothing else on your Mac is changed." = "使う前に本物かどうかを確認し、Cove専用のフォルダに保存します。Macのほかの部分は変更されません。";
@@ -88,6 +94,7 @@
 "Dark" = "ダーク";
 "Date Modified" = "変更日";
 "Deep Blue" = "ディープブルー";
+"Default App" = "デフォルトのアプリ";
 "Delete Permanently" = "完全に削除";
 "Delete Permanently…" = "完全に削除…";
 "Deleted" = "削除日";
@@ -102,6 +109,7 @@
 "Download rclone" = "rcloneをダウンロード";
 "Downloads" = "ダウンロード";
 "Drag files here to collect them" = "ファイルをここにドラッグしてまとめる";
+"Drag to change the order, here or right in the sidebar." = "ドラッグして順序を変更できます。サイドバーでも直接変更できます。";
 "Drive" = "ドライブ";
 "Drive Icon" = "ドライブのアイコン";
 "Drives" = "ドライブ";
@@ -126,6 +134,7 @@
 "File" = "ファイル";
 "File server" = "ファイルサーバ";
 "Files" = "ファイル";
+"Files: %@, unpacked %@" = "ファイル: %@、展開後 %@";
 "Filter" = "フィルタ";
 "Filter this folder" = "このフォルダを絞り込む";
 "Find" = "検索";
@@ -150,6 +159,7 @@
 "Hide Cove" = "Coveを隠す";
 "Hide Hidden Files" = "不可視ファイルを表示しない";
 "Hide Others" = "ほかを隠す";
+"Hide in Sidebar" = "サイドバーで非表示にする";
 "Hide “%@”?" = "「%@」を隠しますか?";
 "History" = "履歴";
 "Home" = "ホーム";
@@ -181,6 +191,7 @@
 "Loading version %@ …" = "バージョン%@を読み込み中…";
 "Locations" = "場所";
 "Locked" = "ロック";
+"Look Inside" = "中身を見る";
 "Looking for computers that share files …" = "ファイルを共有しているコンピュータを検索中…";
 "Looks on GitHub once a day. A new version is loaded in the background and is there the next time you open Cove." = "1日1回GitHubを確認します。新しいバージョンはバックグラウンドで読み込まれ、次にCoveを開いたときに使えます。";
 "Markdown File" = "Markdownファイル";
@@ -192,7 +203,9 @@
 "Move" = "移動";
 "Move Copied Items Here" = "コピーした項目をここに移動";
 "Move Cove to the Applications folder, so that it can update itself." = "自動でアップデートできるよう、Coveを「アプリケーション」フォルダに移動してください。";
+"Move Down" = "下へ移動";
 "Move Here" = "ここに移動";
+"Move Up" = "上へ移動";
 "Move to Other Pane" = "もう一方の画面に移動";
 "Move to Trash" = "ゴミ箱に入れる";
 "NVMe Drive" = "NVMeドライブ";
@@ -222,6 +235,7 @@
 "Nothing here matches “%@”" = "「%@」に一致する項目はありません";
 "Nothing is being copied." = "コピー中の項目はありません。";
 "Now" = "現在";
+"Off" = "オフ";
 "Only if you already used one in rclone" = "rcloneですでに使っている場合のみ";
 "Open" = "開く";
 "Open Markdown in Cove" = "MarkdownをCoveで開く";
@@ -233,10 +247,13 @@
 "Open in Other Pane" = "もう一方の画面で開く";
 "Open in Terminal" = "ターミナルで開く";
 "Open text files in Cove" = "テキストファイルをCoveで開く";
+"Opens it in another app" = "ほかのアプリで開く";
+"Opens the folder on screen in Terminal with one click." = "表示中のフォルダをワンクリックでターミナルで開きます。";
 "Optional" = "オプション";
 "Optional. With it, macOS stops asking about each folder, and folder sizes are complete." = "オプションです。許可すると、フォルダごとの確認がなくなり、フォルダのサイズも正確になります。";
 "Or simply quit. The new version is there the next time you open Cove." = "または、そのまま終了してください。次にCoveを開くと新しいバージョンになります。";
 "Or without rclone" = "またはrcloneなしで";
+"Order of the sidebar" = "サイドバーの順序";
 "Other…" = "その他…";
 "Password" = "パスワード";
 "Paste" = "ペースト";
@@ -256,13 +273,14 @@
 "Put on Shelf" = "シェルフに置く";
 "Quick Jump…" = "クイックジャンプ…";
 "Quick Look" = "クイックルック";
-"Quick jump suggests them. The list stays on this Mac." = "クイックジャンプで候補として表示されます。リストはこのMacにのみ保存されます。";
+"Quick jump and the sidebar suggest them. The list stays on this Mac." = "クイックジャンプとサイドバーで候補として表示されます。リストはこのMacにのみ保存されます。";
 "Quit Cove" = "Coveを終了";
 "Quitting stops it. Finished items stay where they are." = "終了すると処理は中止されます。完了した項目はそのまま残ります。";
 "Read" = "読む";
 "Read and write" = "読み/書き";
 "Read only" = "読み出しのみ";
 "Ready to check for updates." = "アップデートを確認できます。";
+"Recent" = "最近使った項目";
 "Recent folders" = "最近使ったフォルダ";
 "Redo" = "やり直す";
 "Redo %@" = "やり直す - %@";
@@ -271,6 +289,7 @@
 "Remembered views" = "記憶した表示方法";
 "Remove" = "取り除く";
 "Remove from Sidebar" = "サイドバーから取り除く";
+"Remove from This List" = "このリストから取り除く";
 "Remove the ending “.%@”?" = "拡張子「.%@」を削除しますか?";
 "Rename" = "名称変更";
 "Rename %lld Items" = "%lld項目の名称を変更";
@@ -282,6 +301,7 @@
 "Replace With" = "置換後の文字列";
 "Restart Now" = "今すぐ再起動";
 "Restore Default Favorites" = "デフォルトの項目に戻す";
+"Right-click an archive to unpack it or look inside, whatever is chosen here." = "ここでの選択に関係なく、アーカイブを右クリックすると展開や中身の表示ができます。";
 "S3 storage" = "S3ストレージ";
 "SSD" = "SSD";
 "Save" = "保存";
@@ -298,6 +318,7 @@
 "Secret key" = "シークレットキー";
 "Select All" = "すべてを選択";
 "Select the files you want to rename." = "名称を変更するファイルを選択してください。";
+"Selected files: %@, %@" = "選択したファイル: %@、%@";
 "Server" = "サーバ";
 "Server address" = "サーバアドレス";
 "Setting up …" = "設定中…";
@@ -311,6 +332,7 @@
 "Show in Finder" = "Finderに表示";
 "Show or Hide Sidebar" = "サイドバーを表示/非表示";
 "Shown while Cove is open. When it is closed, the Dock shows the first one." = "Coveを開いている間に表示されます。閉じるとDockには最初のアイコンが表示されます。";
+"Shows what is inside" = "中身を表示";
 "Side by Side" = "並べて表示";
 "Sidebar" = "サイドバー";
 "Sign in in your browser, then come back here." = "ブラウザでサインインしてから、ここに戻ってください。";
@@ -324,7 +346,9 @@
 "Stop and Quit" = "中止して終了";
 "Subfolders Too" = "サブフォルダも含める";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "オフにすると、ダブルクリックで通常のアプリが開きます。「このアプリケーションで開く」ではいつでも両方選べます。";
+"Switched off, a place is only hidden. Nothing is disconnected or deleted." = "オフにした場所は非表示になるだけです。接続解除や削除はされません。";
 "Tags" = "タグ";
+"Terminal button beside the path" = "パスの横にターミナルボタンを表示";
 "Text" = "テキスト";
 "Text File" = "テキストファイル";
 "Text and Markdown" = "テキストとMarkdown";
@@ -336,6 +360,7 @@
 "The file could not be saved." = "ファイルを保存できませんでした。";
 "The file is no longer there." = "ファイルはもうありません。";
 "The file may then open in a different app, or not at all." = "ファイルが別のアプリで開いたり、開けなくなったりすることがあります。";
+"The folders you use most and the ones opened last. What is already in the sidebar is left out." = "よく使うフォルダと最後に開いたフォルダです。すでにサイドバーにあるものは除かれます。";
 "The free tool that connects cloud drives. %@ from rclone.org." = "クラウドドライブを接続する無料ツールです。rclone.orgから%@。";
 "The item is inside the folder it would replace." = "項目は、置き換え先のフォルダの中にあります。";
 "The item is not on a connected cloud drive, so it was not deleted." = "項目は接続中のクラウドドライブにないため、削除されませんでした。";
@@ -366,6 +391,9 @@
 "Unfolds folders right in the sidebar. The button beside “Favorites” switches it too." = "サイドバーでフォルダを展開します。「よく使う項目」の横のボタンでも切り替えられます。";
 "Unknown" = "不明";
 "Unpack" = "展開";
+"Unpack All" = "すべて展開";
+"Unpacks it" = "展開";
+"Unpacks it and moves the archive to the Trash" = "展開してアーカイブをゴミ箱に入れる";
 "Update to %@" = "%@にアップデート";
 "Updates" = "アップデート";
 "User name" = "ユーザ名";

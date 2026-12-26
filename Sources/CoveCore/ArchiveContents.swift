@@ -1,0 +1,65 @@
+import Foundation
+
+/// What is inside an archive, without unpacking it.
+public final class ArchiveItem: Sendable {
+    public let path: String, size: Int64?, date: Date?, isFolder: Bool
+    public let children: [ArchiveItem]
+    public var name: String { path.split(separator: "/").last.map(String.init) ?? path }
+
+    init(path: String, size: Int64?, date: Date?, isFolder: Bool, children: [ArchiveItem]) {
+        self.path = path; self.size = size; self.date = date; self.isFolder = isFolder; self.children = children
+    }
+
+    private struct Line { var size: Int64? = nil, date: Date? = nil, isFolder: Bool }
+
+    /// Reads the list bsdtar makes in its "mtree" format: one item per line, with unusual letters as numbers.
+    static func tree(fromList list: String) -> [ArchiveItem] {
+        var lines: [String: Line] = [:], inside: [String: [String]] = [:]
+        for line in list.split(separator: "\n") where !line.hasPrefix("#") && !line.hasPrefix("/set") {
+            var words = line.split(separator: " ")
+            guard !words.isEmpty else { continue }
+            let parts = plain(words.removeFirst()).split(separator: "/").filter { $0 != "." }
+            // Finder's own notes are not for reading.
+            guard let last = parts.last, parts.first != "__MACOSX", !last.hasPrefix("._") else { continue }
+            var item = Line(isFolder: false)
+            for word in words {
+                if word == "type=dir" { item.isFolder = true }
+                if word.hasPrefix("size=") { item.size = Int64(word.dropFirst(5)) }
+                if word.hasPrefix("time=") { item.date = Double(word.dropFirst(5)).map(Date.init(timeIntervalSince1970:)) }
+            }
+            // Some archives don't mention the folders around their files.
+            var path = ""
+            for part in parts.dropLast() {
+                let parent = path
+                path += (path.isEmpty ? "" : "/") + part
+                if lines[path] == nil { lines[path] = Line(isFolder: true); inside[parent, default: []].append(path) }
+            }
+            let full = path + (path.isEmpty ? "" : "/") + last
+            if lines[full] == nil { inside[path, default: []].append(full) } else if lines[full]?.isFolder == true { item.isFolder = true }
+            lines[full] = item
+        }
+        func build(_ parent: String) -> [ArchiveItem] {
+            (inside[parent] ?? []).map { path in
+                let line = lines[path]!, children = build(path)
+                // A folder is as large as what is in it.
+                let size = line.isFolder ? children.reduce(0) { $0 + ($1.size ?? 0) } : line.size
+                return ArchiveItem(path: path, size: size, date: line.date, isFolder: line.isFolder, children: children)
+            }
+            .sorted { $0.isFolder != $1.isFolder ? $0.isFolder : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        return build("")
+    }
+
+    /// "\040" is a space, and so on.
+    private static func plain(_ word: Substring) -> String {
+        let bytes = Array(word.utf8)
+        var result: [UInt8] = [], index = 0
+        while index < bytes.count {
+            if bytes[index] == 0x5c, index + 3 < bytes.count, let code = UInt8(String(decoding: bytes[(index + 1)...(index + 3)], as: UTF8.self), radix: 8) {
+                result.append(code)
+                index += 4
+            } else { result.append(bytes[index]); index += 1 }
+        }
+        return String(decoding: result, as: UTF8.self)
+    }
+}

@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "이름 %lld개가 이미 사용 중입니다.";
 "%lld of %lld selected" = "%lld/%lld개 선택됨";
 "1 item" = "1개 항목";
+"A double-click" = "이중 클릭";
 "A folder cannot be placed inside itself." = "폴더를 자기 자신 안에 넣을 수 없습니다.";
 "A name can have letters, numbers, spaces and . - _ + @" = "이름에는 문자, 숫자, 공백 및 . - _ + @ 를 쓸 수 있습니다";
 "A thin bar under its name. It turns red when a disk is almost full." = "이름 아래의 얇은 막대입니다. 디스크가 거의 차면 빨간색이 됩니다.";
@@ -23,6 +24,7 @@
 "Add Folder…" = "폴더 추가…";
 "Add Text" = "텍스트 추가";
 "Add a Location" = "위치 추가";
+"Add to Favorites" = "즐겨찾기에 추가";
 "Address" = "주소";
 "After Name" = "이름 뒤";
 "AirDrop" = "AirDrop";
@@ -31,10 +33,12 @@
 "Allowed" = "허용됨";
 "Already set up in rclone" = "rclone에 이미 설정됨";
 "Another program has changed this file." = "다른 프로그램이 이 파일을 변경했습니다.";
+"App" = "앱";
 "App icon" = "앱 아이콘";
 "Appearance" = "화면 모드";
 "Applications" = "응용 프로그램";
 "Archive" = "아카이브";
+"Archives such as Zip and tar" = "Zip, tar 등의 아카이브";
 "Automatic" = "자동";
 "Back" = "뒤로";
 "Back to One Pane" = "단일 패널로 돌아가기";
@@ -69,11 +73,13 @@
 "Connect with rclone" = "rclone으로 연결";
 "Connecting …" = "연결 중…";
 "Connects through rclone. Your files stay in the cloud and are loaded when you open them." = "rclone을 통해 연결합니다. 파일은 클라우드에 남아 있으며 열 때 불러옵니다.";
+"Contents of “%@”" = "“%@”의 내용";
 "Continue" = "계속";
 "Copied" = "복사됨";
 "Copy" = "복사";
 "Copy Here" = "여기에 복사";
 "Copy Path" = "경로 복사";
+"Copy To…" = "다음으로 복사…";
 "Copy to Other Pane" = "다른 패널로 복사";
 "Cove can put it back under a new name. The existing item stays as it is." = "새로운 이름으로 되돌려 놓을 수 있습니다. 기존 항목은 그대로 유지됩니다.";
 "Cove checks that it is the real one before using it, and keeps it in its own folder. Nothing else on your Mac is changed." = "사용하기 전에 정품인지 확인하고 Cove 자체 폴더에 보관합니다. Mac의 다른 부분은 변경되지 않습니다.";
@@ -88,6 +94,7 @@
 "Dark" = "다크";
 "Date Modified" = "수정일";
 "Deep Blue" = "진한 파란색";
+"Default App" = "기본 앱";
 "Delete Permanently" = "영구적으로 삭제";
 "Delete Permanently…" = "영구적으로 삭제…";
 "Deleted" = "삭제됨";
@@ -102,6 +109,7 @@
 "Download rclone" = "rclone 다운로드";
 "Downloads" = "다운로드";
 "Drag files here to collect them" = "파일을 여기로 드래그하여 모으기";
+"Drag to change the order, here or right in the sidebar." = "여기나 사이드바에서 바로 드래그하여 순서를 변경하세요.";
 "Drive" = "드라이브";
 "Drive Icon" = "드라이브 아이콘";
 "Drives" = "드라이브";
@@ -126,6 +134,7 @@
 "File" = "파일";
 "File server" = "파일 서버";
 "Files" = "파일";
+"Files: %@, unpacked %@" = "파일: %@, 압축 해제 시 %@";
 "Filter" = "필터";
 "Filter this folder" = "이 폴더 필터링";
 "Find" = "찾기";
@@ -150,6 +159,7 @@
 "Hide Cove" = "Cove 가리기";
 "Hide Hidden Files" = "숨김 파일 가리기";
 "Hide Others" = "기타 가리기";
+"Hide in Sidebar" = "사이드바에서 가리기";
 "Hide “%@”?" = "“%@”을(를) 가리겠습니까?";
 "History" = "기록";
 "Home" = "홈";
@@ -181,6 +191,7 @@
 "Loading version %@ …" = "버전 %@ 불러오는 중…";
 "Locations" = "위치";
 "Locked" = "잠김";
+"Look Inside" = "내용 보기";
 "Looking for computers that share files …" = "파일을 공유하는 컴퓨터를 찾는 중…";
 "Looks on GitHub once a day. A new version is loaded in the background and is there the next time you open Cove." = "하루에 한 번 GitHub을 확인합니다. 새 버전은 백그라운드에서 불러오며 다음에 Cove를 열 때 적용됩니다.";
 "Markdown File" = "Markdown 파일";
@@ -192,7 +203,9 @@
 "Move" = "이동";
 "Move Copied Items Here" = "복사한 항목을 여기로 이동";
 "Move Cove to the Applications folder, so that it can update itself." = "Cove가 스스로 업데이트할 수 있도록 응용 프로그램 폴더로 옮기십시오.";
+"Move Down" = "아래로 이동";
 "Move Here" = "여기로 이동";
+"Move Up" = "위로 이동";
 "Move to Other Pane" = "다른 패널로 이동";
 "Move to Trash" = "휴지통으로 이동";
 "NVMe Drive" = "NVMe 드라이브";
@@ -222,6 +235,7 @@
 "Nothing here matches “%@”" = "여기에 “%@”와(과) 일치하는 항목이 없음";
 "Nothing is being copied." = "복사 중인 항목이 없습니다.";
 "Now" = "현재";
+"Off" = "끔";
 "Only if you already used one in rclone" = "rclone에서 이미 사용한 경우에만";
 "Open" = "열기";
 "Open Markdown in Cove" = "Cove에서 Markdown 열기";
@@ -233,10 +247,13 @@
 "Open in Other Pane" = "다른 패널에서 열기";
 "Open in Terminal" = "터미널에서 열기";
 "Open text files in Cove" = "Cove에서 텍스트 파일 열기";
+"Opens it in another app" = "다른 앱에서 열기";
+"Opens the folder on screen in Terminal with one click." = "표시된 폴더를 클릭 한 번으로 터미널에서 엽니다.";
 "Optional" = "선택 사항";
 "Optional. With it, macOS stops asking about each folder, and folder sizes are complete." = "선택 사항입니다. 허용하면 macOS가 폴더마다 묻지 않으며 폴더 크기가 정확해집니다.";
 "Or simply quit. The new version is there the next time you open Cove." = "또는 그냥 종료하십시오. 다음에 Cove를 열면 새 버전이 적용됩니다.";
 "Or without rclone" = "또는 rclone 없이";
+"Order of the sidebar" = "사이드바 순서";
 "Other…" = "기타…";
 "Password" = "암호";
 "Paste" = "붙여넣기";
@@ -256,13 +273,14 @@
 "Put on Shelf" = "선반에 놓기";
 "Quick Jump…" = "빠른 이동…";
 "Quick Look" = "훑어보기";
-"Quick jump suggests them. The list stays on this Mac." = "빠른 이동에서 제안합니다. 목록은 이 Mac에만 보관됩니다.";
+"Quick jump and the sidebar suggest them. The list stays on this Mac." = "빠른 이동과 사이드바에서 제안합니다. 목록은 이 Mac에만 저장됩니다.";
 "Quit Cove" = "Cove 종료";
 "Quitting stops it. Finished items stay where they are." = "종료하면 중단됩니다. 완료된 항목은 그대로 유지됩니다.";
 "Read" = "읽기";
 "Read and write" = "읽기 및 쓰기";
 "Read only" = "읽기 전용";
 "Ready to check for updates." = "업데이트를 확인할 준비가 되었습니다.";
+"Recent" = "최근 사용";
 "Recent folders" = "최근 폴더";
 "Redo" = "실행 복귀";
 "Redo %@" = "실행 복귀: %@";
@@ -271,6 +289,7 @@
 "Remembered views" = "기억된 보기 방식";
 "Remove" = "제거";
 "Remove from Sidebar" = "사이드바에서 제거";
+"Remove from This List" = "이 목록에서 제거";
 "Remove the ending “.%@”?" = "확장자 “.%@”을(를) 제거하겠습니까?";
 "Rename" = "이름 변경";
 "Rename %lld Items" = "%lld개 항목 이름 변경";
@@ -282,6 +301,7 @@
 "Replace With" = "다음으로 대치";
 "Restart Now" = "지금 재시동";
 "Restore Default Favorites" = "기본 즐겨찾기 복원";
+"Right-click an archive to unpack it or look inside, whatever is chosen here." = "여기서 무엇을 선택하든 아카이브를 오른쪽 클릭하면 압축을 풀거나 내용을 볼 수 있습니다.";
 "S3 storage" = "S3 저장 공간";
 "SSD" = "SSD";
 "Save" = "저장";
@@ -298,6 +318,7 @@
 "Secret key" = "비밀 키";
 "Select All" = "전체 선택";
 "Select the files you want to rename." = "이름을 변경할 파일을 선택하십시오.";
+"Selected files: %@, %@" = "선택한 파일: %@, %@";
 "Server" = "서버";
 "Server address" = "서버 주소";
 "Setting up …" = "설정 중…";
@@ -311,6 +332,7 @@
 "Show in Finder" = "Finder에서 보기";
 "Show or Hide Sidebar" = "사이드바 보기 또는 가리기";
 "Shown while Cove is open. When it is closed, the Dock shows the first one." = "Cove가 열려 있는 동안 표시됩니다. 닫으면 Dock에 첫 번째 아이콘이 표시됩니다.";
+"Shows what is inside" = "내용 보기";
 "Side by Side" = "나란히 보기";
 "Sidebar" = "사이드바";
 "Sign in in your browser, then come back here." = "브라우저에서 로그인한 후 여기로 돌아오십시오.";
@@ -324,7 +346,9 @@
 "Stop and Quit" = "중단 및 종료";
 "Subfolders Too" = "하위 폴더 포함";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "끄면 이중 클릭 시 기본 앱에서 열립니다. “다음으로 열기”에서는 항상 둘 다 선택할 수 있습니다.";
+"Switched off, a place is only hidden. Nothing is disconnected or deleted." = "끄면 위치가 숨겨지기만 합니다. 연결이 해제되거나 삭제되지 않습니다.";
 "Tags" = "태그";
+"Terminal button beside the path" = "경로 옆에 터미널 버튼 표시";
 "Text" = "텍스트";
 "Text File" = "텍스트 파일";
 "Text and Markdown" = "텍스트 및 Markdown";
@@ -336,6 +360,7 @@
 "The file could not be saved." = "파일을 저장할 수 없습니다.";
 "The file is no longer there." = "파일이 더 이상 없습니다.";
 "The file may then open in a different app, or not at all." = "파일이 다른 앱에서 열리거나 열리지 않을 수 있습니다.";
+"The folders you use most and the ones opened last. What is already in the sidebar is left out." = "가장 많이 사용하는 폴더와 마지막으로 연 폴더입니다. 이미 사이드바에 있는 항목은 제외됩니다.";
 "The free tool that connects cloud drives. %@ from rclone.org." = "클라우드 드라이브를 연결하는 무료 도구입니다. rclone.org에서 %@.";
 "The item is inside the folder it would replace." = "항목이 대치하려는 폴더 안에 있습니다.";
 "The item is not on a connected cloud drive, so it was not deleted." = "항목이 연결된 클라우드 드라이브에 없어 삭제하지 않았습니다.";
@@ -366,6 +391,9 @@
 "Unfolds folders right in the sidebar. The button beside “Favorites” switches it too." = "사이드바에서 바로 폴더를 펼칩니다. “즐겨찾기” 옆의 버튼으로도 전환할 수 있습니다.";
 "Unknown" = "알 수 없음";
 "Unpack" = "압축 풀기";
+"Unpack All" = "모두 풀기";
+"Unpacks it" = "압축 풀기";
+"Unpacks it and moves the archive to the Trash" = "압축을 풀고 아카이브를 휴지통으로 이동";
 "Update to %@" = "%@(으)로 업데이트";
 "Updates" = "업데이트";
 "User name" = "사용자 이름";

@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "Уже занято имён: %lld.";
 "%lld of %lld selected" = "Выбрано %lld из %lld";
 "1 item" = "1 объект";
+"A double-click" = "Двойной щелчок";
 "A folder cannot be placed inside itself." = "Папку нельзя поместить в саму себя.";
 "A name can have letters, numbers, spaces and . - _ + @" = "В имени могут быть буквы, цифры, пробелы и . - _ + @";
 "A thin bar under its name. It turns red when a disk is almost full." = "Тонкая полоска под именем. Она краснеет, когда диск почти заполнен.";
@@ -23,6 +24,7 @@
 "Add Folder…" = "Добавить папку…";
 "Add Text" = "Добавить текст";
 "Add a Location" = "Добавить место";
+"Add to Favorites" = "Добавить в избранное";
 "Address" = "Адрес";
 "After Name" = "После имени";
 "AirDrop" = "AirDrop";
@@ -31,10 +33,12 @@
 "Allowed" = "Разрешено";
 "Already set up in rclone" = "Уже настроено в rclone";
 "Another program has changed this file." = "Другая программа изменила этот файл.";
+"App" = "Приложение";
 "App icon" = "Значок приложения";
 "Appearance" = "Оформление";
 "Applications" = "Программы";
 "Archive" = "Архив";
+"Archives such as Zip and tar" = "Архивы, например Zip и tar";
 "Automatic" = "Автоматически";
 "Back" = "Назад";
 "Back to One Pane" = "Вернуться к одной панели";
@@ -69,11 +73,13 @@
 "Connect with rclone" = "Подключить через rclone";
 "Connecting …" = "Подключение…";
 "Connects through rclone. Your files stay in the cloud and are loaded when you open them." = "Подключение через rclone. Файлы остаются в облаке и загружаются при открытии.";
+"Contents of “%@”" = "Содержимое «%@»";
 "Continue" = "Продолжить";
 "Copied" = "Скопировано";
 "Copy" = "Скопировать";
 "Copy Here" = "Скопировать сюда";
 "Copy Path" = "Скопировать путь";
+"Copy To…" = "Скопировать в…";
 "Copy to Other Pane" = "Скопировать на другую панель";
 "Cove can put it back under a new name. The existing item stays as it is." = "Cove может вернуть объект под новым именем. Существующий объект не изменится.";
 "Cove checks that it is the real one before using it, and keeps it in its own folder. Nothing else on your Mac is changed." = "Перед использованием Cove проверяет его подлинность и хранит в своей папке. Больше ничего на вашем Mac не меняется.";
@@ -88,6 +94,7 @@
 "Dark" = "Тёмное";
 "Date Modified" = "Дата изменения";
 "Deep Blue" = "Тёмно-синий";
+"Default App" = "Приложение по умолчанию";
 "Delete Permanently" = "Удалить навсегда";
 "Delete Permanently…" = "Удалить навсегда…";
 "Deleted" = "Удалено";
@@ -102,6 +109,7 @@
 "Download rclone" = "Загрузить rclone";
 "Downloads" = "Загрузки";
 "Drag files here to collect them" = "Перетащите сюда файлы, чтобы собрать их";
+"Drag to change the order, here or right in the sidebar." = "Перетаскивайте, чтобы изменить порядок, здесь или прямо в боковом меню.";
 "Drive" = "Диск";
 "Drive Icon" = "Значок диска";
 "Drives" = "Диски";
@@ -126,6 +134,7 @@
 "File" = "Файл";
 "File server" = "Файловый сервер";
 "Files" = "Файлы";
+"Files: %@, unpacked %@" = "Файлов: %@, в распакованном виде %@";
 "Filter" = "Фильтр";
 "Filter this folder" = "Фильтр этой папки";
 "Find" = "Найти";
@@ -150,6 +159,7 @@
 "Hide Cove" = "Скрыть Cove";
 "Hide Hidden Files" = "Не показывать скрытые файлы";
 "Hide Others" = "Скрыть остальные";
+"Hide in Sidebar" = "Скрыть в боковом меню";
 "Hide “%@”?" = "Скрыть «%@»?";
 "History" = "История";
 "Home" = "Личная папка";
@@ -181,6 +191,7 @@
 "Loading version %@ …" = "Загрузка версии %@…";
 "Locations" = "Места";
 "Locked" = "Защита";
+"Look Inside" = "Заглянуть внутрь";
 "Looking for computers that share files …" = "Поиск компьютеров с общими файлами…";
 "Looks on GitHub once a day. A new version is loaded in the background and is there the next time you open Cove." = "Проверяет GitHub раз в день. Новая версия загружается в фоне и будет готова при следующем открытии Cove.";
 "Markdown File" = "Файл Markdown";
@@ -192,7 +203,9 @@
 "Move" = "Переместить";
 "Move Copied Items Here" = "Переместить скопированные объекты сюда";
 "Move Cove to the Applications folder, so that it can update itself." = "Переместите Cove в папку «Программы», чтобы он мог обновляться сам.";
+"Move Down" = "Переместить вниз";
 "Move Here" = "Переместить сюда";
+"Move Up" = "Переместить вверх";
 "Move to Other Pane" = "Переместить на другую панель";
 "Move to Trash" = "Переместить в Корзину";
 "NVMe Drive" = "Диск NVMe";
@@ -222,6 +235,7 @@
 "Nothing here matches “%@”" = "Здесь нет совпадений с «%@»";
 "Nothing is being copied." = "Ничего не копируется.";
 "Now" = "Сейчас";
+"Off" = "Выкл.";
 "Only if you already used one in rclone" = "Только если вы уже использовали его в rclone";
 "Open" = "Открыть";
 "Open Markdown in Cove" = "Открывать Markdown в Cove";
@@ -233,10 +247,13 @@
 "Open in Other Pane" = "Открыть на другой панели";
 "Open in Terminal" = "Открыть в Терминале";
 "Open text files in Cove" = "Открывать текстовые файлы в Cove";
+"Opens it in another app" = "Открывает в другом приложении";
+"Opens the folder on screen in Terminal with one click." = "Открывает показанную папку в Терминале одним щелчком.";
 "Optional" = "Необязательно";
 "Optional. With it, macOS stops asking about each folder, and folder sizes are complete." = "Необязательно. С ним macOS перестанет спрашивать о каждой папке, а размеры папок будут полными.";
 "Or simply quit. The new version is there the next time you open Cove." = "Или просто завершите работу. Новая версия появится при следующем открытии Cove.";
 "Or without rclone" = "Или без rclone";
+"Order of the sidebar" = "Порядок в боковом меню";
 "Other…" = "Другое…";
 "Password" = "Пароль";
 "Paste" = "Вставить";
@@ -256,13 +273,14 @@
 "Put on Shelf" = "Положить на полку";
 "Quick Jump…" = "Быстрый переход…";
 "Quick Look" = "Быстрый просмотр";
-"Quick jump suggests them. The list stays on this Mac." = "Быстрый переход предлагает их. Список остаётся на этом Mac.";
+"Quick jump and the sidebar suggest them. The list stays on this Mac." = "Их предлагают быстрый переход и боковое меню. Список остаётся на этом Mac.";
 "Quit Cove" = "Завершить Cove";
 "Quitting stops it. Finished items stay where they are." = "При завершении работа прервётся. Готовые объекты останутся на месте.";
 "Read" = "Читать";
 "Read and write" = "Чтение и запись";
 "Read only" = "Только чтение";
 "Ready to check for updates." = "Готово к проверке обновлений.";
+"Recent" = "Недавние";
 "Recent folders" = "Недавние папки";
 "Redo" = "Повторить";
 "Redo %@" = "Повторить: %@";
@@ -271,6 +289,7 @@
 "Remembered views" = "Запомненные виды";
 "Remove" = "Убрать";
 "Remove from Sidebar" = "Убрать из бокового меню";
+"Remove from This List" = "Удалить из этого списка";
 "Remove the ending “.%@”?" = "Удалить расширение «.%@»?";
 "Rename" = "Переименовать";
 "Rename %lld Items" = "Переименовать объекты (%lld)";
@@ -282,6 +301,7 @@
 "Replace With" = "Заменить на";
 "Restart Now" = "Перезапустить сейчас";
 "Restore Default Favorites" = "Восстановить стандартное Избранное";
+"Right-click an archive to unpack it or look inside, whatever is chosen here." = "Щёлкните архив правой кнопкой, чтобы распаковать его или заглянуть внутрь, что бы ни было выбрано здесь.";
 "S3 storage" = "Хранилище S3";
 "SSD" = "SSD";
 "Save" = "Сохранить";
@@ -298,6 +318,7 @@
 "Secret key" = "Секретный ключ";
 "Select All" = "Выбрать все";
 "Select the files you want to rename." = "Выберите файлы, которые нужно переименовать.";
+"Selected files: %@, %@" = "Выбрано файлов: %@, %@";
 "Server" = "Сервер";
 "Server address" = "Адрес сервера";
 "Setting up …" = "Настройка…";
@@ -311,6 +332,7 @@
 "Show in Finder" = "Показать в Finder";
 "Show or Hide Sidebar" = "Показать или скрыть боковое меню";
 "Shown while Cove is open. When it is closed, the Dock shows the first one." = "Показывается, пока Cove открыт. Когда он закрыт, в Dock отображается первый значок.";
+"Shows what is inside" = "Показывает содержимое";
 "Side by Side" = "Рядом";
 "Sidebar" = "Боковое меню";
 "Sign in in your browser, then come back here." = "Войдите в браузере и вернитесь сюда.";
@@ -324,7 +346,9 @@
 "Stop and Quit" = "Остановить и завершить";
 "Subfolders Too" = "И во вложенных папках";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Если выключено, двойной щелчок открывает их в обычном приложении. В меню «Открыть в приложении» всегда есть оба варианта.";
+"Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Выключенное место просто скрыто. Ничего не отключается и не удаляется.";
 "Tags" = "Теги";
+"Terminal button beside the path" = "Кнопка Терминала рядом с путём";
 "Text" = "Текст";
 "Text File" = "Текстовый файл";
 "Text and Markdown" = "Текст и Markdown";
@@ -336,6 +360,7 @@
 "The file could not be saved." = "Не удалось сохранить файл.";
 "The file is no longer there." = "Файла больше нет на месте.";
 "The file may then open in a different app, or not at all." = "Файл может открываться в другом приложении или не открываться вовсе.";
+"The folders you use most and the ones opened last. What is already in the sidebar is left out." = "Папки, которыми вы пользуетесь чаще всего, и открытые последними. То, что уже есть в боковом меню, не повторяется.";
 "The free tool that connects cloud drives. %@ from rclone.org." = "Бесплатный инструмент для подключения облачных дисков. %@ с rclone.org.";
 "The item is inside the folder it would replace." = "Объект находится внутри папки, которую он должен заменить.";
 "The item is not on a connected cloud drive, so it was not deleted." = "Объект не находится на подключённом облачном диске, поэтому он не удалён.";
@@ -366,6 +391,9 @@
 "Unfolds folders right in the sidebar. The button beside “Favorites” switches it too." = "Раскрывает папки прямо в боковом меню. Кнопка рядом с «Избранное» делает то же.";
 "Unknown" = "Неизвестно";
 "Unpack" = "Распаковать";
+"Unpack All" = "Распаковать всё";
+"Unpacks it" = "Распаковывает";
+"Unpacks it and moves the archive to the Trash" = "Распаковывает и перемещает архив в Корзину";
 "Update to %@" = "Обновить до %@";
 "Updates" = "Обновления";
 "User name" = "Имя пользователя";

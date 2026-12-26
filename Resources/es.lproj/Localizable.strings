@@ -12,6 +12,7 @@
 "%lld names are taken by now." = "%lld nombres ya están en uso.";
 "%lld of %lld selected" = "%lld de %lld seleccionados";
 "1 item" = "1 ítem";
+"A double-click" = "Un doble clic";
 "A folder cannot be placed inside itself." = "Una carpeta no puede colocarse dentro de sí misma.";
 "A name can have letters, numbers, spaces and . - _ + @" = "El nombre puede tener letras, números, espacios y . - _ + @";
 "A thin bar under its name. It turns red when a disk is almost full." = "Una barra fina bajo su nombre. Se vuelve roja cuando el disco está casi lleno.";
@@ -23,6 +24,7 @@
 "Add Folder…" = "Añadir carpeta…";
 "Add Text" = "Añadir texto";
 "Add a Location" = "Añadir una ubicación";
+"Add to Favorites" = "Añadir a favoritos";
 "Address" = "Dirección";
 "After Name" = "Después del nombre";
 "AirDrop" = "AirDrop";
@@ -31,10 +33,12 @@
 "Allowed" = "Permitido";
 "Already set up in rclone" = "Ya configurado en rclone";
 "Another program has changed this file." = "Otro programa ha modificado este archivo.";
+"App" = "App";
 "App icon" = "Icono de la app";
 "Appearance" = "Aspecto";
 "Applications" = "Aplicaciones";
 "Archive" = "Archivo comprimido";
+"Archives such as Zip and tar" = "Archivos comprimidos como Zip y tar";
 "Automatic" = "Automático";
 "Back" = "Atrás";
 "Back to One Pane" = "Volver a un solo panel";
@@ -69,11 +73,13 @@
 "Connect with rclone" = "Conectar con rclone";
 "Connecting …" = "Conectando…";
 "Connects through rclone. Your files stay in the cloud and are loaded when you open them." = "Se conecta mediante rclone. Tus archivos permanecen en la nube y se cargan cuando los abres.";
+"Contents of “%@”" = "Contenido de “%@”";
 "Continue" = "Continuar";
 "Copied" = "Copiado";
 "Copy" = "Copiar";
 "Copy Here" = "Copiar aquí";
 "Copy Path" = "Copiar ruta";
+"Copy To…" = "Copiar en…";
 "Copy to Other Pane" = "Copiar al otro panel";
 "Cove can put it back under a new name. The existing item stays as it is." = "Cove puede devolverlo con un nombre nuevo. El ítem existente no se modifica.";
 "Cove checks that it is the real one before using it, and keeps it in its own folder. Nothing else on your Mac is changed." = "Cove comprueba que sea el auténtico antes de usarlo y lo guarda en su propia carpeta. No se cambia nada más en tu Mac.";
@@ -88,6 +94,7 @@
 "Dark" = "Oscuro";
 "Date Modified" = "Fecha de modificación";
 "Deep Blue" = "Azul intenso";
+"Default App" = "App predeterminada";
 "Delete Permanently" = "Eliminar definitivamente";
 "Delete Permanently…" = "Eliminar definitivamente…";
 "Deleted" = "Eliminado";
@@ -102,6 +109,7 @@
 "Download rclone" = "Descargar rclone";
 "Downloads" = "Descargas";
 "Drag files here to collect them" = "Arrastra archivos aquí para reunirlos";
+"Drag to change the order, here or right in the sidebar." = "Arrastra para cambiar el orden, aquí o en la propia barra lateral.";
 "Drive" = "Unidad";
 "Drive Icon" = "Icono de la unidad";
 "Drives" = "Unidades";
@@ -126,6 +134,7 @@
 "File" = "Archivo";
 "File server" = "Servidor de archivos";
 "Files" = "Archivos";
+"Files: %@, unpacked %@" = "Archivos: %@, descomprimidos %@";
 "Filter" = "Filtrar";
 "Filter this folder" = "Filtrar esta carpeta";
 "Find" = "Buscar";
@@ -150,6 +159,7 @@
 "Hide Cove" = "Ocultar Cove";
 "Hide Hidden Files" = "No mostrar archivos ocultos";
 "Hide Others" = "Ocultar otros";
+"Hide in Sidebar" = "Ocultar en la barra lateral";
 "Hide “%@”?" = "¿Ocultar “%@”?";
 "History" = "Historial";
 "Home" = "Inicio";
@@ -181,6 +191,7 @@
 "Loading version %@ …" = "Cargando la versión %@…";
 "Locations" = "Ubicaciones";
 "Locked" = "Bloqueado";
+"Look Inside" = "Ver contenido";
 "Looking for computers that share files …" = "Buscando ordenadores que comparten archivos…";
 "Looks on GitHub once a day. A new version is loaded in the background and is there the next time you open Cove." = "Consulta GitHub una vez al día. La nueva versión se carga en segundo plano y está lista la próxima vez que abras Cove.";
 "Markdown File" = "Archivo Markdown";
@@ -192,7 +203,9 @@
 "Move" = "Trasladar";
 "Move Copied Items Here" = "Trasladar aquí los ítems copiados";
 "Move Cove to the Applications folder, so that it can update itself." = "Traslada Cove a la carpeta Aplicaciones para que pueda actualizarse solo.";
+"Move Down" = "Bajar";
 "Move Here" = "Trasladar aquí";
+"Move Up" = "Subir";
 "Move to Other Pane" = "Trasladar al otro panel";
 "Move to Trash" = "Trasladar a la papelera";
 "NVMe Drive" = "Unidad NVMe";
@@ -222,6 +235,7 @@
 "Nothing here matches “%@”" = "Nada coincide aquí con “%@”";
 "Nothing is being copied." = "No se está copiando nada.";
 "Now" = "Ahora";
+"Off" = "Desactivado";
 "Only if you already used one in rclone" = "Solo si ya usabas una en rclone";
 "Open" = "Abrir";
 "Open Markdown in Cove" = "Abrir Markdown en Cove";
@@ -233,10 +247,13 @@
 "Open in Other Pane" = "Abrir en el otro panel";
 "Open in Terminal" = "Abrir en Terminal";
 "Open text files in Cove" = "Abrir archivos de texto en Cove";
+"Opens it in another app" = "Lo abre en otra app";
+"Opens the folder on screen in Terminal with one click." = "Abre en Terminal la carpeta mostrada con un clic.";
 "Optional" = "Opcional";
 "Optional. With it, macOS stops asking about each folder, and folder sizes are complete." = "Opcional. Con él, macOS deja de preguntar por cada carpeta y los tamaños de las carpetas son completos.";
 "Or simply quit. The new version is there the next time you open Cove." = "O simplemente sal. La nueva versión estará lista la próxima vez que abras Cove.";
 "Or without rclone" = "O sin rclone";
+"Order of the sidebar" = "Orden de la barra lateral";
 "Other…" = "Otra…";
 "Password" = "Contraseña";
 "Paste" = "Pegar";
@@ -256,13 +273,14 @@
 "Put on Shelf" = "Poner en la bandeja";
 "Quick Jump…" = "Salto rápido…";
 "Quick Look" = "Vista rápida";
-"Quick jump suggests them. The list stays on this Mac." = "El salto rápido las sugiere. La lista se queda en este Mac.";
+"Quick jump and the sidebar suggest them. The list stays on this Mac." = "El salto rápido y la barra lateral las sugieren. La lista no sale de este Mac.";
 "Quit Cove" = "Salir de Cove";
 "Quitting stops it. Finished items stay where they are." = "Si sales, se detendrá. Los ítems terminados se quedan donde están.";
 "Read" = "Leer";
 "Read and write" = "Leer y escribir";
 "Read only" = "Solo lectura";
 "Ready to check for updates." = "Listo para buscar actualizaciones.";
+"Recent" = "Recientes";
 "Recent folders" = "Carpetas recientes";
 "Redo" = "Rehacer";
 "Redo %@" = "Rehacer: %@";
@@ -271,6 +289,7 @@
 "Remembered views" = "Visualizaciones recordadas";
 "Remove" = "Eliminar";
 "Remove from Sidebar" = "Eliminar de la barra lateral";
+"Remove from This List" = "Eliminar de esta lista";
 "Remove the ending “.%@”?" = "¿Eliminar la extensión “.%@”?";
 "Rename" = "Renombrar";
 "Rename %lld Items" = "Renombrar %lld ítems";
@@ -282,6 +301,7 @@
 "Replace With" = "Reemplazar por";
 "Restart Now" = "Reiniciar ahora";
 "Restore Default Favorites" = "Restaurar favoritos por omisión";
+"Right-click an archive to unpack it or look inside, whatever is chosen here." = "Haz clic derecho en un archivo comprimido para descomprimirlo o ver su contenido, elijas lo que elijas aquí.";
 "S3 storage" = "Almacenamiento S3";
 "SSD" = "SSD";
 "Save" = "Guardar";
@@ -298,6 +318,7 @@
 "Secret key" = "Clave secreta";
 "Select All" = "Seleccionar todo";
 "Select the files you want to rename." = "Selecciona los archivos que quieras renombrar.";
+"Selected files: %@, %@" = "Archivos seleccionados: %@, %@";
 "Server" = "Servidor";
 "Server address" = "Dirección del servidor";
 "Setting up …" = "Configurando…";
@@ -311,6 +332,7 @@
 "Show in Finder" = "Mostrar en el Finder";
 "Show or Hide Sidebar" = "Mostrar u ocultar barra lateral";
 "Shown while Cove is open. When it is closed, the Dock shows the first one." = "Se muestra mientras Cove está abierto. Cuando está cerrado, el Dock muestra el primero.";
+"Shows what is inside" = "Muestra lo que contiene";
 "Side by Side" = "Lado a lado";
 "Sidebar" = "Barra lateral";
 "Sign in in your browser, then come back here." = "Inicia sesión en el navegador y vuelve aquí.";
@@ -324,7 +346,9 @@
 "Stop and Quit" = "Detener y salir";
 "Subfolders Too" = "También subcarpetas";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Si se desactiva, un doble clic los abre en su app habitual. “Abrir con” siempre ofrece ambas opciones.";
+"Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Al desactivarla, una ubicación solo se oculta. No se desconecta ni se borra nada.";
 "Tags" = "Etiquetas";
+"Terminal button beside the path" = "Botón de Terminal junto a la ruta";
 "Text" = "Texto";
 "Text File" = "Archivo de texto";
 "Text and Markdown" = "Texto y Markdown";
@@ -336,6 +360,7 @@
 "The file could not be saved." = "No se pudo guardar el archivo.";
 "The file is no longer there." = "El archivo ya no está ahí.";
 "The file may then open in a different app, or not at all." = "El archivo podría abrirse en otra app o no abrirse.";
+"The folders you use most and the ones opened last. What is already in the sidebar is left out." = "Las carpetas que más usas y las últimas que abriste. No se incluye lo que ya está en la barra lateral.";
 "The free tool that connects cloud drives. %@ from rclone.org." = "La herramienta gratuita que conecta unidades en la nube. %@ desde rclone.org.";
 "The item is inside the folder it would replace." = "El ítem está dentro de la carpeta que reemplazaría.";
 "The item is not on a connected cloud drive, so it was not deleted." = "El ítem no está en una unidad en la nube conectada, así que no se ha eliminado.";
@@ -366,6 +391,9 @@
 "Unfolds folders right in the sidebar. The button beside “Favorites” switches it too." = "Despliega carpetas en la barra lateral. El botón junto a “Favoritos” también lo activa.";
 "Unknown" = "Desconocido";
 "Unpack" = "Descomprimir";
+"Unpack All" = "Descomprimir todo";
+"Unpacks it" = "Lo descomprime";
+"Unpacks it and moves the archive to the Trash" = "Lo descomprime y mueve el original a la Papelera";
 "Update to %@" = "Actualizar a %@";
 "Updates" = "Actualizaciones";
 "User name" = "Nombre de usuario";

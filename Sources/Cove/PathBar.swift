@@ -20,6 +20,10 @@ final class PathBar: NSView, NSTextFieldDelegate {
     }
 
     let copyButton = NSButton()
+    /// Only there if the user wants it.
+    let terminalButton = NSButton()
+    private var terminalWidth: NSLayoutConstraint?
+    var onTerminal: ((URL) -> Void)?
     private let crumbs = CrumbControl()
     private let field = NSTextField()
     private(set) var isEditing = false
@@ -52,6 +56,23 @@ final class PathBar: NSView, NSTextFieldDelegate {
         copyButton.action = #selector(copyPath(_:))
         copyButton.translatesAutoresizingMaskIntoConstraints = false
         addSubview(copyButton)
+        terminalButton.image = NSImage(systemSymbolName: "apple.terminal", accessibilityDescription: text("Open in Terminal"))
+        terminalButton.isBordered = false
+        terminalButton.symbolConfiguration = .init(pointSize: 11, weight: .regular)
+        terminalButton.contentTintColor = .secondaryLabelColor
+        terminalButton.toolTip = text("Open in Terminal")
+        terminalButton.target = self
+        terminalButton.action = #selector(openTerminal(_:))
+        terminalButton.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(terminalButton)
+        let terminalWidth = terminalButton.widthAnchor.constraint(equalToConstant: 0)
+        self.terminalWidth = terminalWidth
+        NSLayoutConstraint.activate([
+            terminalButton.leadingAnchor.constraint(equalTo: copyButton.trailingAnchor), terminalButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            terminalWidth, terminalButton.heightAnchor.constraint(equalToConstant: 22),
+        ])
+        NotificationCenter.default.addObserver(self, selector: #selector(followSettings), name: .settingsChanged, object: nil)
+        followSettings()
         NSLayoutConstraint.activate([
             copyButton.leadingAnchor.constraint(equalTo: leadingAnchor), copyButton.centerYAnchor.constraint(equalTo: centerYAnchor),
             copyButton.widthAnchor.constraint(equalToConstant: 22), copyButton.heightAnchor.constraint(equalToConstant: 22),
@@ -63,7 +84,7 @@ final class PathBar: NSView, NSTextFieldDelegate {
             part.setContentHuggingPriority(.init(1), for: .horizontal)
             addSubview(part)
             NSLayoutConstraint.activate([
-                part.leadingAnchor.constraint(equalTo: copyButton.trailingAnchor, constant: 2), part.trailingAnchor.constraint(equalTo: trailingAnchor),
+                part.leadingAnchor.constraint(equalTo: terminalButton.trailingAnchor, constant: 2), part.trailingAnchor.constraint(equalTo: trailingAnchor),
                 part.centerYAnchor.constraint(equalTo: centerYAnchor),
             ])
         }
@@ -71,6 +92,14 @@ final class PathBar: NSView, NSTextFieldDelegate {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    @objc private func followSettings() {
+        let isOn = UserDefaults.standard.bool(forKey: Settings.terminalButton)
+        terminalButton.isHidden = !isOn
+        terminalWidth?.constant = isOn ? 24 : 0
+    }
+
+    @objc private func openTerminal(_ sender: Any?) { onTerminal?(url) }
 
     @objc private func copyPath(_ sender: Any?) {
         NSPasteboard.forFiles.write(paths: [url])
