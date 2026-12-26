@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>Cove</string>
+	<key>CFBundleDisplayName</key><string>Cove</string>
+	<key>CFBundleIdentifier</key><string>app.cove.Cove</string>
+	<key>CFBundleExecutable</key><string>Cove</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIconName</key><string>AppIcon</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>0.1.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>de</string></array>
+	<key>LSMinimumSystemVersion</key><string>26.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>CFBundleDocumentTypes</key>
+	<array><dict>
+		<key>CFBundleTypeName</key><string>Folder</string>
+		<key>CFBundleTypeRole</key><string>Viewer</string>
+		<key>LSHandlerRank</key><string>None</string>
+		<key>LSItemContentTypes</key><array><string>public.folder</string></array>
+	</dict></array>
+	<key>NSDesktopFolderUsageDescription</key><string>Cove shows the files on your desktop.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>Cove shows the files in your Documents folder.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>Cove shows the files in your Downloads folder.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>Cove shows the files on your external disks.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>Cove shows the files on your network disks.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>Cove shows your photo library. It only looks and copies, it changes nothing.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>Cove looks for computers and servers that share files in your network.</string>
+	<key>NSBonjourServices</key><array><string>_smb._tcp</string></array>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSFileProviderDomainUsageDescription</key><string>Cove shows the files in your cloud storage.</string>
+</dict>
+</plist>

@@ -1,0 +1,70 @@
+name: Build
+
+# Every change is built and tested. A tag such as v0.2.0 also becomes a release, which Cove then installs by itself.
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - name: Run the tests
+        run: scripts/test.sh
+
+  installer:
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the installer
+        env:
+          COVE_ARCHS: arm64 x86_64
+        run: scripts/build-app.sh && scripts/make-dmg.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Cove
+          path: build/Cove.dmg
+          retention-days: 14
+
+  release:
+    if: ${{ startsWith(github.ref, 'refs/tags/') }}
+    needs: test
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and sign
+        env:
+          COVE_UPDATE_KEY: ${{ secrets.COVE_UPDATE_KEY }}
+          COVE_CERTIFICATE: ${{ secrets.COVE_CERTIFICATE }}
+          COVE_CERTIFICATE_PASSWORD: ${{ secrets.COVE_CERTIFICATE_PASSWORD }}
+        run: scripts/make-release.sh "${GITHUB_REF_NAME#v}" "$GITHUB_RUN_NUMBER"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Everything is uploaded before anyone can see the release, so an update is never half there.
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --title "Cove ${GITHUB_REF_NAME#v}" build/release/*
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

@@ -1,0 +1,847 @@
+import AppKit
+
+/// Every change Cove makes to files goes through here. Blocking: call it off the main thread.
+///
+/// Three rules hold throughout:
+/// - Nothing is ever overwritten. Placing a file fails if the name is taken.
+/// - Whatever has to go, goes to the Trash. Only cloud drives, which have none, allow deleting for good, through `deleteForGood`.
+/// - Every change is recorded as steps that can be reversed.
+public struct FileOperations: Sendable {
+    /// One change that was made, with enough detail to reverse it.
+    public enum Step: Sendable, Equatable {
+        case created(URL)
+        case moved(from: URL, to: URL)
+        case trashed(original: URL, trash: URL)
+        /// Tags, permissions or the lock, not the content.
+        case changed(URL, from: Attribute, to: Attribute)
+    }
+
+    public enum Attribute: Sendable, Equatable {
+        case tags([Tag])
+        case mode(UInt16)
+        case locked(Bool)
+    }
+
+    public enum Choice: Sendable { case keepBoth, replace, skip }
+
+    public enum Problem: Error, Equatable {
+        case intoItself
+        case wouldReplaceItsOwnFolder
+        case originalKept
+        case nameTaken
+        case nameEmpty
+        case nameTooLong
+        case nameNotAllowed
+        case notOnCloudDrive
+        case archiveUnreadable
+        case changedMeanwhile
+    }
+
+    public struct Failure: Sendable {
+        public let url: URL
+        public let error: any Error
+    }
+
+    public struct Outcome: Sendable {
+        public var steps: [Step] = []
+        /// Where the affected items are now.
+        public var results: [URL] = []
+        public var failures: [Failure] = []
+        public var wasCancelled = false
+        public init() {}
+    }
+
+    /// Lets the window stop, pause and watch a running operation.
+    public final class Cancellation: @unchecked Sendable {
+        private let lock = NSCondition()
+        private var cancelled = false, paused = false
+        private var finished: Int64 = 0, current: Int64 = 0, total: Int64?
+        public init() {}
+        public var isCancelled: Bool { lock.withLock { cancelled } }
+        /// Also ends a pause, so a paused operation can stop.
+        public func cancel() { lock.withLock { cancelled = true; paused = false; lock.broadcast() } }
+        public var isPaused: Bool {
+            get { lock.withLock { paused } }
+            set { lock.withLock { paused = newValue && !cancelled; lock.broadcast() } }
+        }
+
+        /// Waits here while paused. True if the work should stop.
+        func waitOrStop() -> Bool {
+            lock.withLock {
+                while paused { lock.wait() }
+                return cancelled
+            }
+        }
+
+        /// Copied bytes so far, and how many there are if that is known.
+        public var progress: (done: Int64, total: Int64?) { lock.withLock { (total.map { min(finished + current, $0) } ?? finished + current, total) } }
+        func isCopying(_ bytes: Int64) { lock.withLock { current = bytes } }
+        func hasCopied(_ bytes: Int64) { lock.withLock { finished += bytes; current = 0 } }
+        func expect(_ bytes: Int64?) { lock.withLock { total = bytes } }
+    }
+
+    static let partialPrefix = ".cove-partial-"
+
+    private let trashItem: @Sendable (URL) throws -> URL
+
+    public init() {
+        self.init(trash: { url in
+            var result: NSURL?
+            try FileManager.default.trashItem(at: url, resultingItemURL: &result)
+            guard let result else { throw CocoaError(.fileNoSuchFile) }
+            return result as URL
+        })
+    }
+
+    /// Tests pass their own Trash, so they never touch the real one.
+    init(trash: @escaping @Sendable (URL) throws -> URL) { trashItem = trash }
+
+    // MARK: Operations
+
+    public func createFolder(in folder: URL, named name: String) -> Outcome {
+        collect(folder) { outcome in
+            for candidate in Self.names(for: name, isFolder: true) {
+                let url = folder.appending(path: candidate, directoryHint: .isDirectory)
+                guard mkdir(Self.path(url), 0o777) == 0 else {
+                    if errno == EEXIST { continue }
+                    throw Self.error(errno, url)
+                }
+                outcome.steps.append(.created(url))
+                outcome.results.append(url)
+                return
+            }
+        }
+    }
+
+    /// A new file with the given content, under a free name.
+    public func makeFile(in folder: URL, named name: String, contents: Data) -> Outcome {
+        collect(folder) { outcome in
+            for candidate in Self.names(for: name, isFolder: false) {
+                let url = folder.appending(path: candidate, directoryHint: .notDirectory)
+                // Fails if the name is taken, so nothing is overwritten.
+                do { try contents.write(to: url, options: .withoutOverwriting) } catch let error as CocoaError where error.code == .fileWriteFileExists { continue }
+                outcome.steps.append(.created(url))
+                outcome.results.append(url)
+                return
+            }
+        }
+    }
+
+    /// Writes edited text. The file is replaced in one go, so a crash or a full disk never leaves half of it, and it keeps
+    /// its tags, permissions and creation date. Throws `changedMeanwhile` if it is not the file `stamp` was made of.
+    public func save(_ data: Data, to file: URL, unchangedSince stamp: TextFile.Stamp?) throws -> TextFile.Stamp? {
+        // A link stays a link.
+        let url = file.resolvingSymlinksInPath()
+        guard TextFile.Stamp(url) == stamp else { throw Problem.changedMeanwhile }
+        guard stamp != nil else {
+            do { try data.write(to: url, options: .withoutOverwriting) } catch let error as CocoaError where error.code == .fileWriteFileExists { throw Problem.changedMeanwhile }
+            return TextFile.Stamp(url)
+        }
+        // Replacing would also work on a file that must not be written.
+        guard access(Self.path(url), W_OK) == 0 else { throw Self.error(errno, url) }
+        let partial = url.deletingLastPathComponent().appending(path: Self.partialPrefix + UUID().uuidString, directoryHint: .notDirectory)
+        do {
+            try data.write(to: partial, options: .withoutOverwriting)
+            _ = try FileManager.default.replaceItemAt(url, withItemAt: partial)
+        } catch {
+            Self.discardPartialCopy(partial)
+            throw error
+        }
+        return TextFile.Stamp(url)
+    }
+
+    /// `typed` is the name as the user sees it, where a slash is allowed and a colon is not.
+    public func rename(_ url: URL, to typed: String) -> Outcome {
+        collect(url) { outcome in
+            let name = try Self.fileName(from: typed)
+            guard name != url.lastPathComponent else { return }
+            let target = url.deletingLastPathComponent().appending(path: name)
+            do {
+                try Self.moveWithoutOverwriting(url, to: target)
+            } catch CocoaError.fileWriteFileExists {
+                throw Problem.nameTaken
+            }
+            outcome.steps.append(.moved(from: url, to: target))
+            outcome.results.append(target)
+        }
+    }
+
+    /// Renames many items at once: either all of them or none. Names may be swapped among the items.
+    public func rename(_ changes: [(url: URL, name: String)]) -> Outcome {
+        var outcome = Outcome()
+        var open: [(from: URL, to: URL)] = []
+        func refuse(_ url: URL, _ error: any Error) { outcome.failures.append(Failure(url: url, error: error)) }
+
+        // Check everything before touching anything.
+        let ownPaths = Set(changes.map { Self.path($0.url).lowercased() })
+        var targets = Set<String>()
+        for change in changes {
+            do {
+                let target = change.url.deletingLastPathComponent().appending(path: try Self.fileName(from: change.name))
+                let key = Self.path(target).lowercased()
+                if !targets.insert(key).inserted || (Self.exists(target) && !ownPaths.contains(key)) { throw Problem.nameTaken }
+                if target.lastPathComponent != change.url.lastPathComponent { open.append((change.url, target)) }
+            } catch {
+                refuse(change.url, error)
+            }
+        }
+        guard outcome.failures.isEmpty else { return outcome }
+        let results = open.map(\.to)
+
+        do {
+            while !open.isEmpty {
+                // Take whatever has a free name now. That frees the next one.
+                if let index = open.firstIndex(where: { !Self.exists($0.to) || Self.differsOnlyInCase($0.from, $0.to) }) {
+                    let (from, to) = open.remove(at: index)
+                    do { try Self.moveWithoutOverwriting(from, to: to) } catch { refuse(from, error); throw error }
+                    outcome.steps.append(.moved(from: from, to: to))
+                } else {
+                    // Only swaps are left. Park one item under a spare name next to it.
+                    let from = open[0].from
+                    let parked = from.deletingLastPathComponent().appending(path: "\(UUID().uuidString.prefix(8)) \(from.lastPathComponent)".prefixed(toBytes: 255))
+                    do { try Self.moveWithoutOverwriting(from, to: parked) } catch { refuse(from, error); throw error }
+                    outcome.steps.append(.moved(from: from, to: parked))
+                    open[0].from = parked
+                }
+            }
+            outcome.results = results
+        } catch {
+            // Put back what was already renamed. Anything that cannot be put back stays undoable.
+            let undone = reverse(outcome.steps)
+            outcome.steps = undone.failures.isEmpty ? [] : outcome.steps
+        }
+        return outcome
+    }
+
+    /// Makes a folder of Cove's own, for example the place where a cloud drive appears.
+    public static func makeFolder(_ folder: URL) throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+
+    /// An empty place where a drive appears. Without the drive nothing can be put there, where it would be hidden later.
+    static func makeLockedPlace(_ folder: URL) throws {
+        try makeFolder(folder.deletingLastPathComponent())
+        if !exists(folder) { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o500]) }
+    }
+
+    /// An empty folder among the temporary files, which macOS clears by itself.
+    public static func makeTemporaryFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "Cove/\(UUID().uuidString)", directoryHint: .isDirectory)
+        try makeFolder(folder)
+        return folder
+    }
+
+    // MARK: Tags, permissions and lock
+
+    /// Gives each item its own new value. `new` gets the item and returns nil to leave it alone.
+    public func change(_ urls: [URL], _ new: @Sendable (URL) -> Attribute?) -> Outcome {
+        each(urls, Cancellation()) { url, outcome in
+            guard let value = new(url), let step = try Self.apply(value, to: url) else { return }
+            outcome.steps.append(step)
+            outcome.results.append(url)
+        }
+    }
+
+    private static func apply(_ value: Attribute, to url: URL) throws -> Step? {
+        guard let info = info(url) else { throw error(ENOENT, url) }
+        let path = path(url), old: Attribute
+        var result: Int32 = 0
+        switch value {
+        case .tags(let tags):
+            old = .tags(Tag.of(url))
+            guard old != value else { return nil }
+            result = write(tags, to: path)
+        case .mode(let mode):
+            old = .mode(info.st_mode & 0o7777)
+            guard old != value else { return nil }
+            result = lchmod(path, mode)
+        case .locked(let locked):
+            old = .locked(info.st_flags & UInt32(UF_IMMUTABLE) != 0)
+            guard old != value else { return nil }
+            result = lchflags(path, locked ? info.st_flags | UInt32(UF_IMMUTABLE) : info.st_flags & ~UInt32(UF_IMMUTABLE))
+        }
+        if result != 0 { throw error(errno, url) }
+        return .changed(url, from: old, to: value)
+    }
+
+    /// Writes tags the way Finder does: the list itself, and the last color for older programs.
+    private static func write(_ tags: [Tag], to path: String) -> Int32 {
+        if tags.isEmpty {
+            if removexattr(path, Tag.attribute, XATTR_NOFOLLOW) != 0, errno != ENOATTR { return -1 }
+        } else {
+            let entries = tags.map { "\($0.name)\n\($0.color.rawValue)" }
+            guard let data = try? PropertyListSerialization.data(fromPropertyList: entries, format: .binary, options: 0) else { errno = EINVAL; return -1 }
+            if data.withUnsafeBytes({ setxattr(path, Tag.attribute, $0.baseAddress, data.count, 0, XATTR_NOFOLLOW) }) != 0 { return -1 }
+        }
+        var facts = [UInt8](repeating: 0, count: 32)
+        let hadFacts = getxattr(path, "com.apple.FinderInfo", &facts, 32, 0, XATTR_NOFOLLOW) == 32
+        let color = tags.last { $0.color != .none }?.color ?? .none
+        facts[9] = facts[9] & ~0b1110 | UInt8(color.rawValue) << 1
+        if facts.allSatisfy({ $0 == 0 }) { if hadFacts { removexattr(path, "com.apple.FinderInfo", XATTR_NOFOLLOW) } }
+        else { setxattr(path, "com.apple.FinderInfo", &facts, 32, 0, XATTR_NOFOLLOW) }
+        return 0
+    }
+
+    // MARK: Archives
+
+    private static let archiveEndings: Set<String> = ["zip", "tar", "tgz", "tbz", "tbz2", "txz", "gz", "bz2", "xz", "7z", "rar", "cpio", "xar"]
+
+    /// Whether an item can be unpacked. A lone ".gz" is a compressed file, not an archive.
+    public static func isArchive(_ url: URL) -> Bool {
+        let ending = url.pathExtension.lowercased()
+        guard ["gz", "bz2", "xz"].contains(ending) else { return archiveEndings.contains(ending) }
+        return url.deletingPathExtension().pathExtension.lowercased() == "tar"
+    }
+
+    /// Packs items from one folder into a new Zip file beside them.
+    public func compress(_ urls: [URL], in folder: URL, named name: String, cancellation: Cancellation = .init()) -> Outcome {
+        collect(folder) { outcome in
+            let partial = folder.appending(path: Self.partialPrefix + UUID().uuidString, directoryHint: .notDirectory)
+            do {
+                // Names start with "./", so that none is taken for an option.
+                try Self.pack(["--no-mac-metadata", "--format", "zip", "-cf", Self.path(partial), "-C", Self.path(folder)] + urls.map { "./" + $0.lastPathComponent }, cancellation)
+                let placed = try Self.moveToFirstFree(partial, in: folder, names: Self.names(for: name + ".zip", isFolder: false))
+                outcome.steps.append(.created(placed))
+                outcome.results.append(placed)
+            } catch {
+                Self.discardPartialCopy(partial)
+                if error is CancellationError { outcome.wasCancelled = true } else { throw error }
+            }
+        }
+    }
+
+    /// Unpacks archives beside themselves. One item inside comes out alone, several come in a folder named like the archive.
+    public func extract(_ archives: [URL], cancellation: Cancellation = .init(), progress: @Sendable (Int, URL) -> Void = { _, _ in }) -> Outcome {
+        each(archives, cancellation, progress) { archive, outcome in
+            let folder = archive.deletingLastPathComponent()
+            let partial = folder.appending(path: Self.partialPrefix + UUID().uuidString, directoryHint: .isDirectory)
+            defer { Self.discardPartialCopy(partial) }
+            guard mkdir(Self.path(partial), 0o777) == 0 else { throw Self.error(errno, folder) }
+            let isZip = archive.pathExtension.lowercased() == "zip"
+            try Self.pack(isZip ? ["-x", "-k", Self.path(archive), Self.path(partial)] : ["-xf", Self.path(archive), "-C", Self.path(partial)], cancellation, ditto: isZip)
+            Self.passOnQuarantine(from: archive, to: partial)
+            let inside = try FileManager.default.contentsOfDirectory(at: partial, includingPropertiesForKeys: nil)
+            guard !inside.isEmpty else { throw Problem.archiveUnreadable }
+            var name = archive.deletingPathExtension()
+            if name.pathExtension.lowercased() == "tar" { name.deletePathExtension() }
+            let isSingle = inside.count == 1, item = isSingle ? inside[0] : partial
+            let names = Self.names(for: isSingle ? item.lastPathComponent : name.lastPathComponent, isFolder: !isSingle || Self.isPlainFolder(item))
+            let placed = try Self.moveToFirstFree(item, in: folder, names: names)
+            outcome.steps.append(.created(placed))
+            outcome.results.append(placed)
+        }
+    }
+
+    /// Runs Apple's own packing tools, and stops or pauses them with the operation.
+    private static func pack(_ arguments: [String], _ cancellation: Cancellation, ditto: Bool = false) throws {
+        let process = Process()
+        process.executableURL = URL(filePath: ditto ? "/usr/bin/ditto" : "/usr/bin/bsdtar")
+        process.arguments = arguments
+        // Names in archives are written as UTF-8 only in such a language.
+        process.environment = ["LC_ALL": "en_US.UTF-8"]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        var isSuspended = false
+        while process.isRunning {
+            if cancellation.isCancelled {
+                if isSuspended { process.resume() }
+                process.terminate()
+                process.waitUntilExit()
+                throw CancellationError()
+            }
+            if cancellation.isPaused != isSuspended { isSuspended = isSuspended ? !process.resume() : process.suspend() }
+            usleep(20_000)
+        }
+        guard process.terminationStatus == 0 else { throw Problem.archiveUnreadable }
+    }
+
+    /// What came from the internet still counts as such after unpacking, so macOS checks programs before they open.
+    private static func passOnQuarantine(from archive: URL, to folder: URL) {
+        let name = "com.apple.quarantine", size = getxattr(path(archive), name, nil, 0, 0, 0)
+        guard size > 0 else { return }
+        var value = [UInt8](repeating: 0, count: size)
+        guard getxattr(path(archive), name, &value, size, 0, 0) == size, let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return }
+        for case let item as URL in walk { setxattr(path(item), name, value, size, 0, XATTR_NOFOLLOW) }
+    }
+
+    /// Unpacks an archive into an empty folder.
+    static func unzip(_ archive: URL, to folder: URL) throws {
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/ditto")
+        process.arguments = ["-x", "-k", archive.path, folder.path]
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { throw CocoaError(.fileReadCorruptFile) }
+    }
+
+    /// Lets a new version of Cove and the one in use change places in a single step, so there is always a whole app.
+    /// The old one ends up among the temporary files, which macOS clears by itself.
+    public static func exchange(_ app: URL, with new: URL) throws {
+        if renamex_np(path(new), path(app), UInt32(RENAME_SWAP)) != 0 { throw error(errno, app) }
+    }
+
+    /// Opens an app again as soon as this process has ended.
+    public static func reopen(_ app: URL) {
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/sh")
+        process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; exec /usr/bin/open \"$2\"", "sh", "\(getpid())", app.path]
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+    }
+
+    /// Starts rclone for cloud drives. Only to list, set up and connect them: rclone can also delete, and Cove never lets it.
+    static func rclone(_ tool: URL, _ arguments: [String], environment: [String: String] = [:], output: Pipe? = nil, messages: Pipe? = nil) throws -> Process {
+        guard let command = arguments.first, ["listremotes", "nfsmount", "rcd"].contains(command) else { throw CocoaError(.featureUnsupported) }
+        let process = Process()
+        process.executableURL = tool
+        process.arguments = arguments
+        process.environment = ProcessInfo.processInfo.environment.merging(environment) { _, new in new }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = output ?? FileHandle.nullDevice
+        process.standardError = messages ?? FileHandle.nullDevice
+        try process.run()
+        return process
+    }
+
+    /// Ejects a disk, like Finder. Throws the reason if it is still in use.
+    public static func eject(_ disk: URL) throws { try NSWorkspace.shared.unmountAndEjectDevice(at: disk) }
+
+    /// Moves things from the Trash to where they were. A folder that is gone by now is made again.
+    /// Nothing is replaced: if the name is taken, the item gets a new one, or stays in the Trash.
+    public func putBack(_ items: [(trash: URL, original: URL)], renaming: Bool, cancellation: Cancellation = .init()) -> Outcome {
+        let places = Dictionary(items.map { ($0.trash, $0.original) }, uniquingKeysWith: { first, _ in first })
+        return each(items.map(\.trash), cancellation) { url, outcome in
+            guard let original = places[url] else { return }
+            let folder = original.deletingLastPathComponent(), name = original.lastPathComponent
+            guard !name.isEmpty, name != "..", name != "." else { throw Problem.nameNotAllowed }
+            var missing: [URL] = [], parent = folder
+            while !Self.exists(parent), parent.path != "/" { missing.append(parent); parent.deleteLastPathComponent() }
+            for folder in missing.reversed() {
+                if mkdir(Self.path(folder), 0o777) != 0 { throw Self.error(errno, folder) }
+                outcome.steps.append(.created(folder))
+            }
+            let names = renaming ? Self.names(for: name, isFolder: Self.isPlainFolder(url)) : [name]
+            let placed = try Self.moveToFirstFree(url, in: folder, names: names)
+            outcome.steps.append(.moved(from: url, to: placed))
+            outcome.results.append(placed)
+        }
+    }
+
+    public func moveToTrash(_ urls: [URL], cancellation: Cancellation = .init()) -> Outcome {
+        each(urls, cancellation) { url, outcome in
+            outcome.steps.append(.trashed(original: url, trash: try trashItem(url)))
+        }
+    }
+
+    /// Deletes items on a connected cloud drive. There is no way back, so ask the user first.
+    /// Everything that is not inside a drive in the folder `drives` is refused.
+    public func deleteForGood(
+        _ urls: [URL], drives: URL, cancellation: Cancellation = .init(),
+        progress: @Sendable (Int, URL) -> Void = { _, _ in }
+    ) -> Outcome {
+        each(urls, cancellation, progress) { url, _ in
+            // The real folder counts, not the way to it. A drive itself lies in a folder on this Mac, so it is refused too.
+            let folder = URL(filePath: DirectoryReader.canonicalPath(url.deletingLastPathComponent()), directoryHint: .isDirectory), name = url.lastPathComponent
+            guard !["", "/", ".", ".."].contains(name), Self.isOnDrive(folder, drives) else { throw Problem.notOnCloudDrive }
+            let item = folder.appending(path: name, directoryHint: .notDirectory)
+            guard Self.exists(item) else { throw Self.error(ENOENT, item) }
+            guard Self.device(item) == Self.device(folder) else { throw Problem.notOnCloudDrive }
+            try FileManager.default.removeItem(at: item)
+        }
+    }
+
+    public func duplicate(
+        _ urls: [URL], copyWord: String, cancellation: Cancellation = .init(),
+        progress: @Sendable (Int, URL) -> Void = { _, _ in }
+    ) -> Outcome {
+        each(urls, cancellation, progress) { url, outcome in
+            try place(url, in: url.deletingLastPathComponent(), move: false, choice: .keepBoth, copyWord, cancellation, &outcome)
+        }
+    }
+
+    /// The items whose name is already taken in the folder.
+    public static func conflicts(_ urls: [URL], in folder: URL) -> [URL] {
+        urls.filter { url in
+            exists(folder.appending(path: url.lastPathComponent)) && !isSame(url.deletingLastPathComponent(), folder)
+        }
+    }
+
+    /// Whether bytes really have to be copied. Moving on one disk and cloning are done at once.
+    public static func takesTime(_ urls: [URL], to folder: URL, move: Bool) -> Bool {
+        guard let target = device(folder) else { return false }
+        if urls.contains(where: { device($0) != target }) { return true }
+        return !move && (try? folder.resourceValues(forKeys: [.volumeSupportsFileCloningKey]))?.volumeSupportsFileCloning != true
+    }
+
+    /// Counts beside the copying, so that nothing has to wait for it.
+    private static func count(_ urls: [URL], _ cancellation: Cancellation) {
+        cancellation.expect(nil)
+        DispatchQueue.global(qos: .utility).async {
+            var total: Int64 = 0
+            for url in urls {
+                guard let size = FolderSize.measure(url, countingEachName: true, cancellation: cancellation) else { return }
+                total += size.bytes
+            }
+            cancellation.expect(total)
+        }
+    }
+
+    /// Copies or moves items into a folder. Name clashes without a choice keep both.
+    public func transfer(
+        _ urls: [URL], to folder: URL, move: Bool, choices: [URL: Choice] = [:], copyWord: String,
+        cancellation: Cancellation = .init(), progress: @Sendable (Int, URL) -> Void = { _, _ in }
+    ) -> Outcome {
+        if Self.takesTime(urls, to: folder, move: move) { Self.count(urls, cancellation) }
+        return each(urls, cancellation, progress) { url, outcome in
+            try place(url, in: folder, move: move, choice: choices[url] ?? .keepBoth, copyWord, cancellation, &outcome)
+        }
+    }
+
+    /// Reverses steps, last one first. The outcome holds the steps that would redo them.
+    public func reverse(_ steps: [Step]) -> Outcome {
+        var outcome = Outcome()
+        for step in steps.reversed() {
+            do {
+                switch step {
+                case .created(let url):
+                    outcome.steps.append(.trashed(original: url, trash: try trashItem(url)))
+                case .moved(let from, let to):
+                    try relocate(to, to: from)
+                    outcome.steps.append(.moved(from: to, to: from))
+                    outcome.results.append(from)
+                case .trashed(let original, let trash):
+                    try relocate(trash, to: original)
+                    outcome.steps.append(.created(original))
+                    outcome.results.append(original)
+                case .changed(let url, let before, _):
+                    if let step = try Self.apply(before, to: url) { outcome.steps.append(step) }
+                    outcome.results.append(url)
+                }
+            } catch {
+                let url = switch step {
+                case .created(let url), .changed(let url, _, _): url
+                case .moved(let from, _): from
+                case .trashed(let original, _): original
+                }
+                outcome.failures.append(Failure(url: url, error: error))
+            }
+        }
+        return outcome
+    }
+
+    // MARK: Placing one item
+
+    private func place(
+        _ source: URL, in folder: URL, move: Bool, choice: Choice, _ copyWord: String,
+        _ cancellation: Cancellation, _ outcome: inout Outcome
+    ) throws {
+        guard Self.exists(source) else { throw Self.error(ENOENT, source) }
+        // A folder cannot go into itself or anything below it.
+        guard !Self.isSameOrInside(folder, source) else { throw Problem.intoItself }
+
+        let sameFolder = Self.isSame(source.deletingLastPathComponent(), folder)
+        if move && sameFolder { return }
+
+        let name = source.lastPathComponent
+        let target = folder.appending(path: name)
+        let isTaken = Self.exists(target)
+        var names = Self.names(for: name, isFolder: Self.isPlainFolder(source), copyWord: sameFolder ? copyWord : nil)
+        var isReplacing = false
+        // An item placed a moment ago by this same operation is never replaced or skipped.
+        let isOwnResult = outcome.results.contains { Self.path($0) == Self.path(target) }
+        if isTaken && !sameFolder && !isOwnResult {
+            switch choice {
+            case .skip: return
+            case .keepBoth: break
+            case .replace:
+                // Replacing a folder that holds the source would throw the source away with it.
+                guard !Self.isSameOrInside(source, target) else { throw Problem.wouldReplaceItsOwnFolder }
+                isReplacing = true
+            }
+        }
+        if sameFolder { names.removeFirst() }
+
+        let staysOnDisk = Self.device(source) == Self.device(folder)
+        // Copy first, so a failed copy leaves everything as it was.
+        let item = move && staysOnDisk ? source : try makePartialCopy(of: source, in: folder, cancellation)
+        let isPartial = item != source
+
+        var replaced: Step?
+        let placed: URL
+        do {
+            if isReplacing { replaced = .trashed(original: target, trash: try trashItem(target)) }
+            placed = try Self.moveToFirstFree(item, in: folder, names: names)
+        } catch {
+            if isPartial { Self.discardPartialCopy(item) }
+            if case .trashed(let original, let trash)? = replaced {
+                do { try relocate(trash, to: original) } catch { outcome.steps.append(replaced!) }
+            }
+            throw error
+        }
+
+        if let replaced { outcome.steps.append(replaced) }
+        outcome.steps.append(isPartial ? .created(placed) : .moved(from: source, to: placed))
+        outcome.results.append(placed)
+
+        if move && isPartial {
+            do {
+                outcome.steps.append(.trashed(original: source, trash: try trashItem(source)))
+            } catch {
+                throw Problem.originalKept
+            }
+        }
+    }
+
+    /// Moves an item to an exact place, also between disks. Used by undo.
+    private func relocate(_ source: URL, to target: URL) throws {
+        let folder = target.deletingLastPathComponent()
+        guard Self.exists(source) else { throw Self.error(ENOENT, source) }
+        guard !Self.exists(target) || Self.differsOnlyInCase(source, target) else { throw Problem.nameTaken }
+        if Self.device(source) == Self.device(folder) {
+            try Self.moveWithoutOverwriting(source, to: target)
+        } else {
+            let partial = try makePartialCopy(of: source, in: folder, Cancellation())
+            do {
+                try Self.moveWithoutOverwriting(partial, to: target)
+            } catch {
+                Self.discardPartialCopy(partial)
+                throw error
+            }
+            _ = try trashItem(source)
+        }
+    }
+
+    // MARK: Copying
+
+    /// Copies next to the final place under a hidden name, so a half-finished copy never looks complete.
+    private func makePartialCopy(of source: URL, in folder: URL, _ cancellation: Cancellation) throws -> URL {
+        let partial = folder.appending(path: Self.partialPrefix + UUID().uuidString)
+        let state = copyfile_state_alloc()
+        defer { copyfile_state_free(state) }
+
+        let callback: copyfile_callback_t = { what, stage, state, source, _, context in
+            guard let context else { return COPYFILE_CONTINUE }
+            if FileOperations.follow(Unmanaged<Cancellation>.fromOpaque(context).takeUnretainedValue(), what, stage, state, source) { return COPYFILE_QUIT }
+            return stage == COPYFILE_ERR ? COPYFILE_QUIT : COPYFILE_CONTINUE
+        }
+        // Cloud drives have no room for extras such as Finder tags. The file itself still has to arrive complete.
+        let withoutExtras: copyfile_callback_t = { what, stage, state, source, _, context in
+            guard let context else { return COPYFILE_CONTINUE }
+            if FileOperations.follow(Unmanaged<Cancellation>.fromOpaque(context).takeUnretainedValue(), what, stage, state, source) { return COPYFILE_QUIT }
+            return stage == COPYFILE_ERR && what != COPYFILE_COPY_XATTR ? COPYFILE_QUIT : COPYFILE_CONTINUE
+        }
+        copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CB), unsafeBitCast(Self.isNetworkFileSystem(folder) ? withoutExtras : callback, to: UnsafeRawPointer.self))
+        copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CTX), Unmanaged.passUnretained(cancellation).toOpaque())
+
+        let flags = copyfile_flags_t(COPYFILE_CLONE) | copyfile_flags_t(COPYFILE_RECURSIVE) | copyfile_flags_t(COPYFILE_NOFOLLOW)
+        let result = withExtendedLifetime(cancellation) { copyfile(Self.path(source), Self.path(partial), state, flags) }
+        let code = errno
+        if result != 0 || cancellation.isCancelled {
+            Self.discardPartialCopy(partial)
+            if cancellation.isCancelled { throw CancellationError() }
+            throw Self.error(code, source)
+        }
+        return partial
+    }
+
+    /// Notes how far a copy is, and waits here while it is paused. True if it should stop.
+    private static func follow(_ cancellation: Cancellation, _ what: Int32, _ stage: Int32, _ state: copyfile_state_t?, _ source: UnsafePointer<CChar>?) -> Bool {
+        if what == COPYFILE_COPY_DATA, stage == COPYFILE_PROGRESS {
+            var bytes: off_t = 0
+            copyfile_state_get(state, UInt32(COPYFILE_STATE_COPIED), &bytes)
+            cancellation.isCopying(bytes)
+        } else if what == COPYFILE_RECURSE_FILE, stage == COPYFILE_FINISH, let source {
+            var info = stat()
+            if lstat(source, &info) == 0, info.st_mode & S_IFMT == S_IFREG { cancellation.hasCopied(Int64(info.st_size)) }
+        }
+        return cancellation.waitOrStop()
+    }
+
+    /// NFS, which is also how cloud drives are connected.
+    private static func isNetworkFileSystem(_ folder: URL) -> Bool {
+        var info = statfs()
+        guard statfs(path(folder), &info) == 0 else { return false }
+        return withUnsafePointer(to: &info.f_fstypename) { $0.withMemoryRebound(to: CChar.self, capacity: Int(MFSTYPENAMELEN)) { strcmp($0, "nfs") == 0 } }
+    }
+
+    /// Whether the folder is on a drive that is connected inside `drives` right now.
+    private static func isOnDrive(_ folder: URL, _ drives: URL) -> Bool {
+        var info = statfs()
+        guard isNetworkFileSystem(folder), statfs(path(folder), &info) == 0 else { return false }
+        let mount = withUnsafePointer(to: &info.f_mntonname) { $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) } }
+        return (mount as NSString).deletingLastPathComponent == DirectoryReader.canonicalPath(drives)
+    }
+
+    /// The only thing deleted on this Mac: Cove's own unfinished copy, recognised by its name.
+    private static func discardPartialCopy(_ url: URL) {
+        guard url.lastPathComponent.hasPrefix(partialPrefix), exists(url) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    // MARK: Moving without overwriting
+
+    private static func moveToFirstFree(_ item: URL, in folder: URL, names: some Sequence<String>) throws -> URL {
+        for name in names {
+            let target = folder.appending(path: name)
+            do {
+                try moveWithoutOverwriting(item, to: target)
+                return target
+            } catch CocoaError.fileWriteFileExists {
+                continue
+            }
+        }
+        throw Problem.nameTaken
+    }
+
+    static func moveWithoutOverwriting(_ source: URL, to target: URL) throws {
+        // A locked file refuses to be moved. Cove's own fresh copy may be unlocked for a moment.
+        var info = stat()
+        let isLockedCopy = source.lastPathComponent.hasPrefix(partialPrefix)
+            && lstat(path(source), &info) == 0 && info.st_flags & UInt32(UF_IMMUTABLE) != 0
+        if isLockedCopy { lchflags(path(source), info.st_flags & ~UInt32(UF_IMMUTABLE)) }
+        defer { if isLockedCopy { lchflags(path(exists(source) ? source : target), info.st_flags) } }
+
+        if renamex_np(path(source), path(target), UInt32(RENAME_EXCL)) == 0 { return }
+        let code = errno
+        switch code {
+        case EEXIST where differsOnlyInCase(source, target):
+            if Darwin.rename(path(source), path(target)) != 0 { throw error(errno, source) }
+        case ENOTSUP, EINVAL:
+            // Some disks cannot check and move in one go. FileManager also refuses to overwrite.
+            if exists(target) && !differsOnlyInCase(source, target) { throw error(EEXIST, target) }
+            try FileManager.default.moveItem(at: source, to: target)
+        default:
+            throw error(code, source)
+        }
+    }
+
+    // MARK: Names
+
+    static func fileName(from typed: String) throws -> String {
+        guard !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Problem.nameEmpty }
+        guard !typed.contains(":"), !typed.contains("\0"), typed != ".", typed != ".." else { throw Problem.nameNotAllowed }
+        let name = typed.replacing("/", with: ":")
+        guard name.utf8.count <= 255 else { throw Problem.nameTooLong }
+        return name
+    }
+
+    /// "Plan.pdf", "Plan 2.pdf", … or with a copy word "Plan.pdf", "Plan copy.pdf", "Plan copy 2.pdf", …
+    static func names(for name: String, isFolder: Bool, copyWord: String? = nil) -> [String] {
+        let ending = isFolder ? "" : (name as NSString).pathExtension
+        let stem = ending.isEmpty ? name : (name as NSString).deletingPathExtension
+        let tail = ending.isEmpty ? "" : "." + ending
+        let base = copyWord.map { "\(stem) \($0)" } ?? stem
+        let numbered = (2...9999).map { "\(base) \($0)\(tail)" }
+        return [name] + (copyWord == nil ? [] : [base + tail]) + numbered
+    }
+
+    // MARK: Looking
+
+    private static func path(_ url: URL) -> String {
+        var path = url.path(percentEncoded: false)
+        // With a trailing slash, the system would follow a link instead of touching the link itself.
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        return path
+    }
+
+    private static func info(_ url: URL) -> stat? {
+        var info = stat()
+        return lstat(path(url), &info) == 0 ? info : nil
+    }
+
+    static func exists(_ url: URL) -> Bool { info(url) != nil }
+
+    /// Follows links, because a folder can be reached through one.
+    private static func identity(_ path: String) -> (dev_t, ino_t)? {
+        var info = stat()
+        return stat(path, &info) == 0 ? (info.st_dev, info.st_ino) : nil
+    }
+
+    private static func device(_ url: URL) -> dev_t? { info(url)?.st_dev }
+
+    private static func isSame(_ a: URL, _ b: URL) -> Bool {
+        guard let a = identity(path(a)), let b = identity(path(b)) else { return false }
+        return a == b
+    }
+
+    /// Compares real files on the way up, so links and upper or lower case cannot fool it.
+    public static func isSameOrInside(_ url: URL, _ folder: URL) -> Bool {
+        guard let wanted = info(folder), wanted.st_mode & S_IFMT == S_IFDIR else { return false }
+        var current = DirectoryReader.canonicalPath(url)
+        while true {
+            if let found = identity(current), found == (wanted.st_dev, wanted.st_ino) { return true }
+            if current == "/" || current.isEmpty { return false }
+            current = (current as NSString).deletingLastPathComponent
+        }
+    }
+
+    private static func isPlainFolder(_ url: URL) -> Bool {
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        return values?.isDirectory == true && values?.isPackage != true
+    }
+
+    private static func differsOnlyInCase(_ a: URL, _ b: URL) -> Bool {
+        guard a.lastPathComponent != b.lastPathComponent,
+              a.lastPathComponent.compare(b.lastPathComponent, options: .caseInsensitive) == .orderedSame,
+              isSame(a.deletingLastPathComponent(), b.deletingLastPathComponent()),
+              let first = info(a), let second = info(b)
+        else { return false }
+        return first.st_dev == second.st_dev && first.st_ino == second.st_ino
+    }
+
+    /// Turns a system code into an error whose text the Mac can translate.
+    private static func error(_ code: Int32, _ url: URL) -> any Error {
+        let known: CocoaError.Code? = switch code {
+        case EEXIST, ENOTEMPTY: .fileWriteFileExists
+        case ENOENT: .fileNoSuchFile
+        case EACCES, EPERM: .fileWriteNoPermission
+        case ENOSPC, EDQUOT: .fileWriteOutOfSpace
+        case EROFS: .fileWriteVolumeReadOnly
+        case ENAMETOOLONG: .fileWriteInvalidFileName
+        default: nil
+        }
+        if let known { return CocoaError(known, userInfo: [NSFilePathErrorKey: path(url), NSURLErrorKey: url]) }
+        return NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSFilePathErrorKey: path(url)])
+    }
+
+    // MARK: Collecting results
+
+    private func collect(_ url: URL, _ work: (inout Outcome) throws -> Void) -> Outcome {
+        var outcome = Outcome()
+        do { try work(&outcome) } catch { outcome.failures.append(Failure(url: url, error: error)) }
+        return outcome
+    }
+
+    /// One failed item does not stop the others.
+    private func each(
+        _ urls: [URL], _ cancellation: Cancellation, _ progress: (Int, URL) -> Void = { _, _ in },
+        _ work: (URL, inout Outcome) throws -> Void
+    ) -> Outcome {
+        var outcome = Outcome()
+        for (index, url) in urls.enumerated() {
+            if cancellation.waitOrStop() { outcome.wasCancelled = true; break }
+            progress(index, url)
+            do {
+                try work(url, &outcome)
+            } catch is CancellationError {
+                outcome.wasCancelled = true
+                break
+            } catch {
+                outcome.failures.append(Failure(url: url, error: error))
+            }
+        }
+        return outcome
+    }
+}
+
+private extension String {
+    /// Cut to fit the length limit of file names.
+    func prefixed(toBytes limit: Int) -> String {
+        var text = self
+        while text.utf8.count > limit { text.removeLast() }
+        return text
+    }
+}
