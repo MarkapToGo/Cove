@@ -514,7 +514,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             }
             guard !stop.isCancelled, root === shown else { return }
             isSearching = false
-            if renaming == nil { show() }
+            if renaming == nil { show() } else { missedChanges = true }
             if order.key == .size { measureAll() }
         }
     }

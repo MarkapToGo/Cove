@@ -78,6 +78,27 @@ extension AppTests.PasteTests {
         #expect(list.searchBar.isHidden && list.rules.isEmpty && list.shownRoot.count == 3 && column("kind")?.isHidden == false && column("where")?.isHidden == true)
     }
 
+    /// What is found while a name is being typed shows up afterwards.
+    @Test func resultsWaitForRenaming() async throws {
+        defer { cleanUp() }
+        for folder in 0..<40 {
+            let url = root.appending(path: "Viel/\(folder)")
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            for file in 0..<300 { FileManager.default.createFile(atPath: url.appending(path: file % 30 == 0 ? "treffer \(file).txt" : "x\(file)").path, contents: nil) }
+        }
+        list.mode = .list
+        controller.go(to: root.appending(path: "Viel"))
+        try await wait { list.allItems.count == 40 }
+        list.searchesSubfolders = true
+        list.filter = "treffer"
+        for _ in 0..<5000 where list.shownRoot.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+        list.outline.selectRowIndexes([0], byExtendingSelection: false)
+        list.renameSelection(nil)
+        try await wait { !list.isSearching }
+        try #require(controller.window?.firstResponder as? NSTextView).doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        try await wait { list.shownRoot.count == 400 && !list.isSearching }
+    }
+
     @Test func searchesCanBeKept() async throws {
         defer { cleanUp(); UserDefaults.standard.removeObject(forKey: "Searches"); UserDefaults.standard.removeObject(forKey: Settings.searchesInside) }
         list.mode = .list

@@ -266,8 +266,9 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
                 now.row < table.count && table.value(now.row, now.column) == now.old ? table.changing(now.row, now.column, to: value) : nil
             }
             // If the text was another one by then, the rows are others too.
-            if let new { if wasCurrent { adopt(new) } else { show(new) } } else { NSSound.beep() }
+            if let new { if wasCurrent, new.count == table.count { adopt(new) } else { show(new) } } else { NSSound.beep() }
         }
+        guard now.row < table.count else { return }
         now.field.stringValue = Self.shown(table.value(now.row, now.column, longest: 400))
         guard let place = rows.firstIndex(of: now.row) else { return }
         switch notification.userInfo?["NSTextMovement"] as? Int {
@@ -344,8 +345,10 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     }
 
     @objc func addRow(_ sender: Any?) {
-        let chosen = targets.last
+        let chosen = targets.last, wasCurrent = isCurrent
         endEditing()
+        // The rows on screen are not those of the text yet.
+        guard wasCurrent else { return NSSound.beep() }
         guard let place = chosen, rows.indices.contains(place) else { return }
         let row = rows[place]
         guard let new = change({ $0.addingRow(below: row) }) else { return NSSound.beep() }
@@ -358,8 +361,9 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     }
 
     @objc func deleteRows(_ sender: Any?) {
-        let chosen = targets
+        let chosen = targets, wasCurrent = isCurrent
         endEditing()
+        guard wasCurrent else { return NSSound.beep() }
         let gone = Set(chosen.compactMap { rows.indices.contains($0) ? rows[$0] : nil })
         guard !gone.isEmpty, let new = change({ $0.deleting(IndexSet(gone)) }) else { return NSSound.beep() }
         view.deselectAll(nil)

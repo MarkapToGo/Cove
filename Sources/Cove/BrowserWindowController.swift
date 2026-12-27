@@ -274,6 +274,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Brings title, toolbar, sidebar and drawer in line with the pane in use.
     private func paneChanged() {
+        // Comes again when the files are no longer covered.
+        guard !isCovered else { return }
         for pane in panes {
             pane.list.isDimmed = panes.count > 1 && pane !== active
             pane.list.isNarrow = panes.count > 1
@@ -869,7 +871,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             candidate = parent
             if FileManager.default.fileExists(atPath: candidate.path) { break }
         }
-        go(to: candidate, in: pane)
+        // Photos, the trash or the drives may cover the files. They stay.
+        if pane.history.visit(candidate) { show(pane) }
     }
 
     /// A disconnected drive leaves an empty folder behind, which nobody should take for the drive.

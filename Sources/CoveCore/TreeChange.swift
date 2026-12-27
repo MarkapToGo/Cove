@@ -198,7 +198,7 @@ extension TreeText {
 
     // MARK: Trying a change
 
-    private func after(_ range: Range<Int>, _ text: String) -> (TableText.Change, TreeText) {
+    func after(_ range: Range<Int>, _ text: String) -> (TableText.Change, TreeText) {
         var new = units
         new.replaceSubrange(range, with: Array(text.utf16))
         return (TableText.Change(range: NSRange(location: range.lowerBound, length: range.count), text: text), TreeText(String(decoding: new, as: UTF16.self), ending: ending))

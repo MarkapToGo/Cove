@@ -46,6 +46,7 @@ struct TreeTextTests {
     @Test func readsSections() {
         #expect(all("; note\n[Main]\nname = Cove \n path=C:\\x\n[Two]\nflag\n[Main]\nlater=1", "ini") == "{Main: {name: Cove, path: C:\\x, later: 1}, Two: {flag: }}")
         #expect(all("# x\na.b=1\nurl: http\\://x\nlong=one,\\\n  two\nempty=\n", "properties") == "{a.b: 1, url: http\\://x, long: one,\\\n  two, empty: }")
+        #expect(all("a=x\\\\\nb=xy\\\\\nc=x\\\\\\\ny\nd=\\\\\n", "properties") == "{a: x\\\\, b: xy\\\\, c: x\\\\\\\ny, d: \\\\}")
         #expect(all("# Forge\ngeneral {\n    # comment\n    B:on=true\n    S:list <\n        one\n        two\n     >\n    \"my part\" {\n        I:n=3\n    }\n}\n", "cfg") == "{general: {on: true, list: [one, two], my part: {n: 3}}}")
         #expect(all("dir=C:\\Games\\\nlang=de", "ini") == "{dir: C:\\Games\\, lang: de}" && change("dir=C:\\Games\\\nlang=de", "ini", ["dir"], to: "D:\\") == "dir=D:\\\nlang=de")
         #expect(change("a=1\nb=2", "properties", ["a"], to: "x\\") == nil && change("a=1\nb=2", "properties", ["a"], to: "x\\\\") == "a=x\\\\\nb=2")
@@ -85,6 +86,19 @@ struct TreeTextTests {
         #expect(change("[x]\r\na = 1 \r\nb=2\r\n", "ini", ["x", "a"], to: "hello you") == "[x]\r\na = hello you \r\nb=2\r\n")
         #expect(change("a=\nb=2", "ini", ["a"], to: "1") == "a=1\nb=2" && change("a=1\nb=2", "ini", ["a"], to: "") == "a=\nb=2" && change("a=1", "ini", ["a"], to: "1\n2") == nil)
         #expect(change("flag\nb=2", "ini", ["flag"], to: "1") == nil)
+    }
+
+    /// A value that fits in its place but would mean something else there is refused. Everything else can still be typed.
+    @Test func refusesWhatWouldBreakTheFile() {
+        let date = "a = 1\nday = 1979-05-27\n"
+        for odd in ["T1", ":1", "-5-5", "1 2"] { #expect(change(date, "toml", ["day"], to: odd) == nil, "\(odd)") }
+        #expect(change(date, "toml", ["day"], to: "1980-01-02") == "a = 1\nday = 1980-01-02\n")
+        for ending in ["ini", "cfg", "conf", "properties"] {
+            #expect(change("a=1\nb=2\n", ending, ["a"], to: "x {") == nil && change("a=1\nb=2\n", ending, ["a"], to: "x <") == nil, "\(ending)")
+            #expect(change("a=1\nb=2\n", ending, ["a"], to: "\"q\"") == "a=\"q\"\nb=2\n" && change("a=1\nb=2\n", ending, ["a"], to: "x > y") == "a=x > y\nb=2\n")
+        }
+        #expect(change("server {\n proxy_pass x;\n}\n", "conf", ["server", "proxy_pass"], to: "http://a:80/?b=c") == "server {\n proxy_pass http://a:80/?b=c;\n}\n")
+        #expect(change("<c><a k=\"v\">1</a></c>", "config", ["c", "a", "1"], to: "") == "<c><a k=\"v\"></a></c>")
     }
 
     @Test func searches() {

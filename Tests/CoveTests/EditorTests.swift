@@ -302,6 +302,43 @@ extension AppTests.PasteTests {
         editor.close()
     }
 
+    /// Clearing the only cell of the last row keeps the row, and rows are only taken out of the table that is on screen.
+    @Test func rowsStayTheOnesOnScreen() async throws {
+        UserDefaults.standard.set(true, forKey: Settings.startsReading)
+        defer { UserDefaults.standard.removeObject(forKey: Settings.startsReading) }
+        defer { cleanUp(); FileChanges.shared.answer = nil }
+        FileChanges.shared.answer = { _ in .alertThirdButtonReturn }
+        func open(_ name: String, _ content: String) async throws -> (TextEditorController, TableSide) {
+            let url = root.appending(path: "Ziel/" + name)
+            try Data(content.utf8).write(to: url)
+            #expect(await TextEditors.shared.show(url, beside: nil))
+            let editor = try #require(TextEditors.shared.open.first { $0.url == url }), sheet = try #require(editor.sheet)
+            try await wait { sheet.table.count == content.split(separator: "\n").count }
+            return (editor, sheet)
+        }
+        let (one, only) = try await open("eins.csv", "a\nb")
+        only.edit(only.rows.count - 1, 0)
+        let typing = try #require(one.window?.firstResponder as? NSTextView)
+        typing.selectAll(nil)
+        typing.insertText("", replacementRange: typing.selectedRange())
+        only.endEditing()
+        #expect(one.editor.string == "a\n\"\"" && only.table.count == 2)
+
+        let (two, sheet) = try await open("zwei.csv", "N,O\na,1\nb,2\nc,3\n")
+        two.mode = .both
+        two.editor.insertText("x,9\n", replacementRange: NSRange(location: 4, length: 0))
+        sheet.view.selectRowIndexes([1], byExtendingSelection: false)
+        sheet.deleteRows(nil)
+        sheet.addRow(nil)
+        #expect(two.editor.string == "N,O\nx,9\na,1\nb,2\nc,3\n", "the table does not know the new text yet")
+        try await wait { sheet.rows.count == 4 }
+        sheet.view.selectRowIndexes([2], byExtendingSelection: false)
+        sheet.deleteRows(nil)
+        #expect(two.editor.string == "N,O\nx,9\na,1\nc,3\n")
+        #expect(await TextEditors.shared.closeAll())
+        for editor in [one, two] { editor.close() }
+    }
+
     /// Big ones too, up to the size limit for text.
     @Test func largeTablesAreQuick() async throws {
         UserDefaults.standard.set(true, forKey: Settings.startsReading)
@@ -424,6 +461,17 @@ extension AppTests.PasteTests {
         #expect(!(binary.window?.firstResponder is NSTextView))
         snapshot(binary.window?.contentView?.superview, "tree-plist")
         binary.close()
+
+        // A value that would break the file is not taken, and the entry is still there afterwards.
+        let start = "a = 1\nday = 1979-05-27\n", dated = try await open("tag.toml", Data(start.utf8)), dates = try #require(dated.tree)
+        try await wait { dates.view.numberOfRows == 2 }
+        dates.edit(1)
+        let typing = try #require(dated.window?.firstResponder as? NSTextView)
+        typing.selectAll(nil)
+        typing.insertText("T1", replacementRange: typing.selectedRange())
+        dates.endEditing()
+        #expect(dated.editor.string == start && dates.badLine == nil && dates.view.numberOfRows == 2)
+        dated.close()
 
         UserDefaults.standard.set(false, forKey: Settings.trees)
         let plain = try await open("plain.json", Data("{\"a\": 1}".utf8))

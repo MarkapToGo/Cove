@@ -144,7 +144,9 @@ public struct TableText: Sendable {
         guard row < count, column >= 0, value != self.value(row, column) else { return nil }
         if let cell = place(row, column) {
             let start = Int(starts[cell]), end = Int(ends[cell])
-            return Change(range: NSRange(location: start, length: end - start), text: written(value, quoted: start < end && units[start] == Self.quote))
+            // Without quotes, an empty last line would be no row any more, and "sep=" at the start is a word to Excel.
+            let isLost = value.isEmpty && cells(in: row) == 1 && end == units.count || start == 0 && value.hasPrefix("sep=")
+            return Change(range: NSRange(location: start, length: end - start), text: written(value, quoted: isLost || start < end && units[start] == Self.quote))
         }
         let end = Int(ends[Int(firsts[row + 1]) - 1])
         return Change(range: NSRange(location: end, length: 0), text: String(repeating: separator, count: column - cells(in: row) + 1) + written(value, quoted: false))

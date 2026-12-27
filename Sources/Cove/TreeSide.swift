@@ -431,6 +431,7 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
             let isDone = now.isName ? isCurrent && tree.renaming(now.item.entry, to: value).map(put) == true : set(now.item, to: value)
             if !isDone { NSSound.beep() }
         }
+        guard now.item.entry < tree.count else { isNew = false; return }
         now.field.stringValue = now.isName ? title(now.item) : shown(now.item)
         let goesOn = isNew && now.isName && [.text, .number].contains(tree.kind(now.item.entry))
         isNew = false

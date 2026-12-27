@@ -91,6 +91,23 @@ extension AppTests.PasteTests {
         try await wait { !titles().contains(Cove.text("Trash")) && !titles().contains(Cove.text("Drives")) }
     }
 
+    /// The folder behind it goes away, for example with its disk. The view stays, and the files are somewhere sensible afterwards.
+    @Test func coversStayWhenTheirFolderGoes() async throws {
+        defer { cleanUp() }
+        let folder = root.appending(path: "Weg")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        controller.go(to: folder)
+        try await wait { controller.list.root.url.lastPathComponent == "Weg" && controller.list.root.children != nil }
+        try await Task.sleep(for: .milliseconds(500))
+        controller.showDrives(nil)
+        try FileManager.default.removeItem(at: folder)
+        try await wait { controller.folder.lastPathComponent == root.lastPathComponent }
+        #expect(controller.contentDrives != nil && controller.window?.title == Cove.text("Drives"))
+        controller.goBack(nil)
+        #expect(controller.contentDrives == nil && controller.window?.title == root.lastPathComponent)
+        try await wait { controller.list.allItems.count == 3 }
+    }
+
     @Test func treeUnfoldsInTheSidebar() async throws {
         let defaults = UserDefaults.standard, old = defaults.object(forKey: "Favorites")
         defer { cleanUp(); defaults.set(old, forKey: "Favorites"); defaults.removeObject(forKey: Settings.folderTree); NotificationCenter.default.post(name: .settingsChanged, object: nil) }

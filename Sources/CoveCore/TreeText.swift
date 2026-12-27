@@ -105,8 +105,13 @@ public struct TreeText: Sendable {
     public func changing(_ entry: Int, to value: String) -> TableText.Change? {
         guard entries.indices.contains(entry), !holds(entry), entries[entry].kind != .data, value != self.value(entry) else { return nil }
         let place = entries[entry].value, old = String(decoding: units[Int(place.lowerBound)..<Int(place.upperBound)], as: UTF16.self)
-        guard let new = written(value, like: old, entries[entry].kind) else { return nil }
-        return TableText.Change(range: NSRange(location: Int(place.lowerBound), length: place.count), text: new)
+        guard let text = written(value, like: old, entries[entry].kind) else { return nil }
+        // Some values fit in their place but mean something else there, such as a bracket at the end of a line.
+        let (change, new) = after(Int(place.lowerBound)..<Int(place.upperBound), text)
+        guard badLine == nil, new.badLine == nil else { return nil }
+        // Without its text, an entry that is nothing else is gone.
+        if value.isEmpty, new.count == count - 1 { return change }
+        return new.count == count && zip(entries, new.entries).allSatisfy({ $0.first == $1.first && $0.next == $1.next }) ? change : nil
     }
 
     private func written(_ value: String, like old: String, _ kind: Kind) -> String? {
@@ -535,9 +540,9 @@ struct TreeReader {
                 continue
             }
             var (from, to) = trimmed(valueStart, end)
-            // A backslash at the end goes on in the next line.
+            // A backslash at the end goes on in the next line. Two of them are one that was written.
             goOn()
-            while goesOn, to > from, units[to - 1] == 92, !isEnd, (to - from) % 2 == 1 || units[max(from, to - 2)] != 92 {
+            while goesOn, !isEnd, units[from..<max(from, to)].reversed().prefix(while: { $0 == 92 }).count % 2 == 1 {
                 let next = at
                 skipLine()
                 to = max(trimmed(next, at).1, next)

@@ -52,6 +52,14 @@ struct TableTextTests {
         #expect(apply(table.changing(2, 2, to: "end"), to: text).hasSuffix("3,end"))
         #expect(table.changing(2, 0, to: "x\"y") == nil && table.changing(1, 2, to: "") == nil, "no change")
         #expect(table.changing(9, 0, to: "x") == nil)
+        // No row gets lost: an empty last line would not count, and "sep=" in the first one is a word to Excel.
+        for (text, row) in [("a\nb", 1), ("a", 0), ("a\r\n\"b\"", 1)] {
+            let table = TableText(text), new = TableText(apply(table.changing(row, 0, to: ""), to: text), separator: table.separator)
+            #expect(new.count == table.count && new.value(row, 0) == "")
+        }
+        #expect(apply(TableText("a\nb\n").changing(1, 0, to: ""), to: "a\nb\n") == "a\n\n")
+        let told = TableText(apply(TableText("a\nb\n").changing(0, 0, to: "sep=;"), to: "a\nb\n"))
+        #expect(told.count == 2 && told.value(0, 0) == "sep=;")
         for odd in ["x,\u{301}y", "x\"\u{301}y"] {
             let new = TableText(apply(table.changing(1, 1, to: odd), to: text), separator: ",")
             #expect(new.value(1, 1) == odd && new.cells(in: 1) == 2, "signs with an accent on them")
