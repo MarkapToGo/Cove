@@ -87,7 +87,7 @@ struct ProTests {
         final class Box: @unchecked Sendable { var names: [String] = [] }
         func search(hidden: Bool, limit: Int = 100, stop: FileOperations.Cancellation = .init()) -> [String] {
             let box = Box()
-            FolderSearch.find(in: bench.root, includeHidden: hidden, limit: limit, cancellation: stop, matches: { name, _ in NameMatch.filter("foto")(name) }) { box.names += $0.map(\.name) }
+            FolderSearch.find(in: bench.root, includeHidden: hidden, limit: limit, cancellation: stop, matches: { name, _ in NameMatch.filter("foto")(name) }) { box.names += $0.map(\.item.name) }
             return box.names.sorted()
         }
         #expect(search(hidden: false) == ["Foto a.png", "Foto c.png", "foto b.png"])

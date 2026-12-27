@@ -42,6 +42,8 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         /// One of the folders used lately.
         case recent
         case airDrop, network, photos, drives, trash
+        /// A search that was kept.
+        case search(String)
         case cloudDrive(name: String, isConnected: Bool)
     }
 
@@ -57,6 +59,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     var onDrives: (() -> Void)?
     var onConnectCloud: (() -> Void)?
     var onAddFolder: (() -> Void)?
+    var onSearch: ((SavedSearch) -> Void)?
     private let dropRules = DropRules()
 
     /// Always at the bottom, however far the places are scrolled.
@@ -65,11 +68,13 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     /// Only there while a new version waits.
     let update = NSButton()
     private var updateHeight: NSLayoutConstraint?
-    private let favorites = Section(.favorites), recents = Section(.recents), locations = Section(.locations)
+    private let favorites = Section(.favorites), recents = Section(.recents), searches = Section(.searches), locations = Section(.locations)
     /// Those on screen, in the user's order.
     private var sections: [Section] = []
     private var current: URL?
     /// The photo library or the network is on screen instead of a folder.
+    /// The kept search that is on screen, by its id.
+    var search: String? { didSet { if search != oldValue { markCurrent(current ?? .homeDirectory) } } }
     var covering: Kind? { didSet { if covering != oldValue { markCurrent(current ?? .homeDirectory) } } }
     private(set) var spaces: [URL: DiskSpace] = [:]
     private var isMarking = false
@@ -187,9 +192,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
                 let middle = use.map { Self.readRecents($0, besides: top + bottom, before: old) } ?? []
                 return (top, middle, bottom)
             }
-            let isTree = Settings.showsTree
-            let sections = Settings.parts.compactMap { part in [favorites, recents, locations].first { $0.part == part } }.filter { $0 !== recents || !middle.isEmpty }
-            guard isTree != self.isTree || sections != self.sections || middle != recents.places.map(\.info) || top != favorites.places.map(\.info) || bottom != locations.places.map(\.info) else { return }
+            let isTree = Settings.showsTree, kept = Self.readSearches()
+            let sections = Settings.parts.compactMap { part in [favorites, searches, recents, locations].first { $0.part == part } }.filter { ($0 !== recents || !middle.isEmpty) && ($0 !== searches || !kept.isEmpty) }
+            guard isTree != self.isTree || sections != self.sections || kept != searches.places.map(\.info) || middle != recents.places.map(\.info) || top != favorites.places.map(\.info) || bottom != locations.places.map(\.info) else { return }
             isMarking = true
             if self.isTree, !isTree {
                 for place in sections.flatMap(\.places) { outline.collapseItem(place, collapseChildren: true); place.branches = nil }
@@ -198,6 +203,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             outline.treeStep = isTree ? 14 : 0
             favorites.places = Self.merge(top, into: favorites.places)
             recents.places = Self.merge(middle, into: recents.places)
+            searches.places = Self.merge(kept, into: searches.places)
             locations.places = Self.merge(bottom, into: locations.places)
             self.sections = sections
             outline.reloadData()
@@ -259,6 +265,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         let symbols = Dictionary(uniqueKeysWithValues: zip(Settings.standardFavorites.map(\.path), [Self.applications, "menubar.dock.rectangle", "document", "arrow.down.circle", "photo", "music.note", "film"]))
         return Settings.favorites.filter { FileManager.default.fileExists(atPath: $0.path) }
             .map { PlaceInfo(title: title($0), url: $0, symbol: symbols[$0.path] ?? "folder", kind: .own) }
+    }
+
+    nonisolated private static func readSearches() -> [PlaceInfo] {
+        Settings.searches.map { PlaceInfo(title: $0.name, url: URL(string: "cove-search:" + $0.id) ?? URL(filePath: $0.folder), symbol: "magnifyingglass", kind: .search($0.id)) }
     }
 
     /// The folders used most and last, without those that are in the sidebar anyway.
@@ -376,6 +386,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         let path = url.standardizedFileURL.path
         func matches(_ row: Int) -> Bool {
             guard let place = outline.item(atRow: row) as? Place else { return false }
+            if let search, covering == nil { return place.info.kind == .search(search) }
             return covering != nil ? place.info.kind == covering : place.info.isPlace && place.info.url.standardizedFileURL.path == path
         }
         // A folder can be in the tree twice. The one that was clicked stays the highlighted one.
@@ -429,6 +440,12 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             add("Add to Favorites", #selector(keepRecent(_:)))
             add("Remove from This List", #selector(removePlace(_:)))
         }
+        if case .search(let id) = place.info.kind, let index = Settings.searches.firstIndex(where: { $0.id == id }) {
+            add("Rename…", #selector(renameSearch(_:)))
+            if index > 0 { add("Move Up", #selector(moveSearchUp(_:))) }
+            if index < Settings.searches.count - 1 { add("Move Down", #selector(moveSearchDown(_:))) }
+            add("Remove from Sidebar", #selector(removePlace(_:)))
+        }
         if locations.places.contains(place), !place.info.isCloudDrive { add("Hide in Sidebar", #selector(hidePlace(_:))) }
         if let id = place.info.driveID {
             let item = menu.addItem(withTitle: text("Drive Icon"), action: nil, keyEquivalent: "")
@@ -471,8 +488,24 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     @objc private func removePlace(_ sender: NSMenuItem) {
         guard let place = sender.representedObject as? Place else { return }
         if case .cloudDrive(let name, _) = place.info.kind { CloudDrives.saved.removeAll { $0.name == name }; return }
+        if case .search(let id) = place.info.kind { Settings.searches.removeAll { $0.id == id }; return }
         if place.info.kind == .recent { RecentFolders.forget(place.info.url); loadPlaces(); return }
         Settings.favorites.removeAll { $0.path == place.info.url.path }
+    }
+
+    private func moveSearch(_ sender: NSMenuItem, by step: Int) {
+        guard let place = sender.representedObject as? Place, case .search(let id) = place.info.kind, let index = Settings.searches.firstIndex(where: { $0.id == id }), Settings.searches.indices.contains(index + step) else { return }
+        Settings.searches.swapAt(index, index + step)
+    }
+    @objc private func moveSearchUp(_ sender: NSMenuItem) { moveSearch(sender, by: -1) }
+    @objc private func moveSearchDown(_ sender: NSMenuItem) { moveSearch(sender, by: 1) }
+    @objc private func renameSearch(_ sender: NSMenuItem) {
+        guard let place = sender.representedObject as? Place, case .search(let id) = place.info.kind else { return }
+        Task {
+            guard let name = await SavedSearch.askForName(place.info.title, title: text("Rename the Search"), button: text("Rename"), window: view.window),
+                  let index = Settings.searches.firstIndex(where: { $0.id == id }) else { return }
+            Settings.searches[index].name = name
+        }
     }
 
     @objc private func keepRecent(_ sender: NSMenuItem) { if let place = sender.representedObject as? Place { Settings.insertFavorites([place.info.url], before: nil) } }
@@ -524,6 +557,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         case .airDrop: onAirDrop?([])
         case .network: onNetwork?()
         case .photos: onPhotos?()
+        case .search(let id): if let search = Settings.searches.first(where: { $0.id == id }) { onSearch?(search) }
         case .cloudDrive(let name, let isConnected):
             if isConnected { onSelect?(info.url); return }
             Task { if let folder = await CloudDrives.shared.connect(name, window: view.window) { onSelect?(folder) } }
@@ -691,10 +725,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
             if place.info.isConnecting { cell.spinner.startAnimation(nil) } else { cell.spinner.stopAnimation(nil) }
             cell.end?.constant = cell.eject.isHidden && !place.info.isConnecting ? -4 : -20
             cell.show(spaces[place.info.url])
+            cell.toolTip = nil
             if place.info.kind == .recent { cell.toolTip = (place.info.url.path as NSString).abbreviatingWithTildeInPath }
         } else {
             cell.textField?.stringValue = (item as? Section)?.part.title ?? ""
-            cell.add.isHidden = item as? Section === recents
+            cell.add.isHidden = item as? Section === recents || item as? Section === searches
             cell.add.toolTip = text(item as? Section === favorites ? "Add Folder…" : "Add a Location")
             cell.add.setAccessibilityLabel(cell.add.toolTip)
             cell.tree.isHidden = item as? Section !== favorites
@@ -827,13 +862,14 @@ extension SidebarViewController.PlaceInfo {
         switch kind {
         case .folder, .own, .recent: true
         case .cloudDrive(_, let isConnected): isConnected
-        case .airDrop, .network, .photos, .drives, .trash: false
+        case .airDrop, .network, .photos, .drives, .trash, .search: false
         }
     }
 
     nonisolated var isCloudDrive: Bool { if case .cloudDrive = kind { true } else { false } }
     /// Clicking it changes what the window shows, so it stays highlighted.
-    nonisolated var leadsSomewhere: Bool { isPlace || [.photos, .drives, .trash].contains(kind) }
+    nonisolated var leadsSomewhere: Bool { isPlace || [.photos, .drives, .trash].contains(kind) || isSearch }
+    nonisolated var isSearch: Bool { if case .search = kind { true } else { false } }
 }
 
 /// One row of the sidebar.

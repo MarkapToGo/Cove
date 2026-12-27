@@ -95,6 +95,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private static let viewSwitch = NSToolbarItem.Identifier("ViewSwitch")
     private static let searchItem = NSToolbarItem.Identifier("Filter")
     private static let splitButton = NSToolbarItem.Identifier("TwoPanes")
+    private static let compareButton = NSToolbarItem.Identifier("Compare")
     private static let drawerButton = NSToolbarItem.Identifier("Drawer")
     private static let newFolderItem = NSToolbarItem.Identifier("NewFolder")
 
@@ -106,6 +107,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private(set) var panes: [Pane]
     private(set) var active: Pane
     private var history: NavigationHistory { active.history }
+    private var focusWatch: NSKeyValueObservation?
+    private weak var compareItem: NSToolbarItem?
     var list: FolderViewController { active.list }
     private var otherPane: Pane? { panes.first { $0 !== active } }
     let sidebar = SidebarViewController()
@@ -201,9 +204,19 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         sidebar.onServer = { [weak self] in self?.connectToServer(nil) }
         sidebar.onConnectCloud = { [weak self] in self?.connectCloud(nil) }
         sidebar.onAddFolder = { [weak self] in self?.addSidebarFolder() }
+        sidebar.onSearch = { [weak self] in self?.look(for: $0) }
+        focusWatch = window.observe(\.firstResponder) { [weak self] _, _ in MainActor.assumeIsolated { self?.focusMoved() } }
         drawer.onClose = { [weak self] in self?.closeDrawer() }
         drawer.rename.onRename = { [weak self] in self?.renameMany($0) }
         drawer.sizes.onOpen = { [weak self] in self?.go(to: $0) }
+        drawer.compare.onSplit = { [weak self] in self?.toggleTwoPanes(nil) }
+        drawer.compare.onShow = { [weak self] in self?.show($0) }
+        drawer.compare.onCopy = { [weak self] in self?.copyDifferences($0, toTheRight: $1) }
+        drawer.compare.onResult = { [weak self] in self?.showMarks($0) }
+        drawer.compare.onOpen = { [weak self] entry in
+            guard let self, let result = drawer.compare.result else { return }
+            Task { await CompareWindows.shared.show(result.left.appending(path: entry.path), result.right.appending(path: entry.path), beside: self.window) }
+        }
         let defaults = UserDefaults.standard
         add(pane, mode: viewMode ?? defaults.string(forKey: Self.viewModeKey).flatMap(ViewMode.init) ?? .list)
         viewSwitchItem?.selectedIndex = list.mode.index
@@ -233,6 +246,19 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         list.onSendAcross = { [weak self, weak pane] in if let pane { self?.send($0, from: pane, moving: $1) } }
         list.header.onAction = { [weak self, weak pane] in if let pane { self?.perform($0, in: pane) } }
         list.onSort = { [weak self, weak pane] in if let pane { self?.rememberView(pane) } }
+        list.onCompare = { [weak self, weak pane] in if let pane { self?.compare($0, $1, from: pane) } }
+        list.comparePartner = { [weak self, weak pane] in
+            guard let items = self?.panes.first(where: { $0 !== pane })?.list.selectedItems, items.count == 1 else { return nil }
+            return items[0]
+        }
+        list.onSearchChanged = { [weak self, weak pane] in if pane === self?.active { self?.markSearch() } }
+        list.searchBar.onSave = { [weak self, weak pane] in if let pane { self?.keepSearch(of: pane) } }
+        list.searchBar.onClose = { [weak self, weak pane] in
+            guard let self, let pane else { return }
+            activate(pane)
+            clearFilter()
+            focusFiles()
+        }
         list.onRenameMany = { [weak self] in self?.openDrawer(.rename) }
         list.onChange = { [weak self, weak pane] in if pane === self?.active { self?.updateDrawer() } }
         let item = NSSplitViewItem(viewController: list)
@@ -257,11 +283,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         // With two panes, each has its own buttons.
         backForwardItem?.isHidden = panes.count > 1
         viewSwitchItem?.isHidden = panes.count > 1
+        compareItem?.isHidden = panes.count < 2 || !Settings.shows(Settings.compare)
         let url = history.current
         window?.title = FileManager.default.displayName(atPath: url.path)
         sidebar.markCurrent(url)
         viewSwitchItem?.selectedIndex = list.mode.index
         if let field = filterItem?.searchField, field.stringValue != list.filter { field.stringValue = list.filter }
+        markSearch()
         updateBackForward()
         updateDrawer()
     }
@@ -383,7 +411,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// The buttons for files make no sense beside photos or the network.
     private func coverChanged() {
         sidebar.covering = content.cover?.place
-        for item in window?.toolbar?.items ?? [] where [Self.newFolderItem, Self.splitButton, Self.drawerButton, Self.searchItem, Self.viewSwitch].contains(item.itemIdentifier) {
+        for item in window?.toolbar?.items ?? [] where [Self.newFolderItem, Self.splitButton, Self.compareButton, Self.drawerButton, Self.searchItem, Self.viewSwitch].contains(item.itemIdentifier) {
             item.isHidden = isCovered
         }
         if let cover = content.cover {
@@ -469,6 +497,65 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     @objc func openRename(_ sender: Any?) { openDrawer(.rename) }
     @objc func openFolderSizes(_ sender: Any?) { openDrawer(.sizes) }
 
+    // MARK: Comparing
+
+    /// Compares the folders of both panes, or tells what is missing for that.
+    @objc func compareFolders(_ sender: Any?) {
+        openDrawer(.compare)
+        if panes.count > 1 { drawer.compare.start() }
+    }
+
+    /// Two chosen files, or two folders. Folders get a pane each.
+    private func compare(_ left: URL, _ right: URL, from pane: Pane) {
+        Task {
+            let folders = await Background.run { [left, right].compactMap { DirectoryReader.folderTarget(of: $0) } }
+            guard folders.count == 2 else { return await CompareWindows.shared.show(left, right, beside: window) }
+            if panes.count < 2 { split(showing: folders[1]) } else { go(to: folders[1], in: panes[1]) }
+            go(to: folders[0], in: panes[0])
+            paneChanged()
+            compareFolders(nil)
+        }
+    }
+
+    /// The other pane goes along, so that both show the place of the entry.
+    private func show(_ entry: FolderCompare.Entry) {
+        guard let result = drawer.compare.result, panes.count > 1 else { return }
+        let parent = (entry.path as NSString).deletingLastPathComponent
+        for (pane, base, isThere) in [(panes[0], result.left, entry.left != nil), (panes[1], result.right, entry.right != nil)] {
+            let folder = parent.isEmpty ? base : base.appending(path: parent, directoryHint: .isDirectory), item = base.appending(path: entry.path)
+            if pane.history.current.standardizedFileURL.path != folder.standardizedFileURL.path {
+                if pane.history.visit(folder) { show(pane, selecting: isThere ? item : nil) }
+            } else if isThere { pane.list.reveal([item]) }
+        }
+    }
+
+    private func copyDifferences(_ entries: [FolderCompare.Entry], toTheRight: Bool) {
+        guard let result = drawer.compare.result, !entries.isEmpty else { return }
+        let (from, to) = toTheRight ? (result.left, result.right) : (result.right, result.left)
+        // A folder brings everything in it along.
+        let folders = Set(entries.filter(\.isFolder).map(\.path))
+        let groups = Dictionary(grouping: entries.filter { entry in !folders.contains { entry.path.hasPrefix($0 + "/") } }) { ($0.path as NSString).deletingLastPathComponent }
+        Task {
+            for (parent, group) in groups.sorted(by: { $0.key < $1.key }) {
+                let goal = parent.isEmpty ? to : to.appending(path: parent, directoryHint: .isDirectory)
+                // Asks about files that are there already, as always.
+                if await FileChanges.shared.transfer(group.map { from.appending(path: $0.path) }, to: goal, move: false, window: window).isEmpty { break }
+            }
+        }
+    }
+
+    /// The signs beside the names in both panes.
+    private func showMarks(_ result: FolderCompare?) {
+        var marks: [String: FolderCompare.State] = [:]
+        if let result {
+            for (base, isLeft) in [(result.left, true), (result.right, false)] {
+                let start = base.standardizedFileURL.path
+                for (path, state) in result.marks(onLeft: isLeft) { marks[(start == "/" ? "" : start) + "/" + path] = state }
+            }
+        }
+        for pane in panes { pane.list.marks = marks }
+    }
+
     private func openDrawer(_ tool: DrawerViewController.Tool) {
         drawerItem.isCollapsed = false
         drawer.tool = tool
@@ -478,6 +565,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     private func closeDrawer() {
         drawer.sizes.stop()
+        drawer.compare.stop()
         drawerItem.isCollapsed = true
         focusFiles()
     }
@@ -486,6 +574,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         guard !drawerItem.isCollapsed else { return }
         drawer.rename.show(list.selectedItems, in: list.allItems)
         drawer.sizes.show(list.allItems, in: history.current)
+        drawer.compare.includesHidden = list.showsHiddenFiles
+        drawer.compare.show(panes.count > 1 ? (panes[0].history.current, panes[1].history.current) : nil)
     }
 
     private func renameMany(_ changes: [(url: URL, name: String)]) {
@@ -584,11 +674,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         let showsHidden = UserDefaults.standard.bool(forKey: Settings.hiddenFiles)
         if !Settings.keepsHistory { FileChanges.shared.clearHistory() }
         drawer.adoptSettings()
+        compareItem?.isHidden = panes.count < 2 || isCovered || !Settings.shows(Settings.compare)
         for pane in panes {
             let list = pane.list
             if FolderViews.isOn { adoptView(pane, sortingNow: true) } else { list.iconSide = Self.savedIconSize }
             list.adoptFoldersOnTop()
             list.adoptFolderSizes()
+            list.adoptSearch()
             guard showsHidden != list.showsHiddenFiles else { continue }
             list.showsHiddenFiles = showsHidden
             list.reload()
@@ -621,7 +713,57 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     private func clearFilter() {
         filterItem?.searchField.stringValue = ""
         filterItem?.endSearchInteraction()
-        list.filter = ""
+        list.endSearch()
+    }
+
+    /// The bar with the choices comes as soon as someone goes to the search field.
+    private func focusMoved() {
+        guard !isCovered, let field = filterItem?.searchField, let editor = window?.firstResponder as? NSTextView, editor.isFieldEditor, editor.delegate === field else { return }
+        list.showsSearchBar = true
+    }
+
+    // MARK: Kept searches
+
+    private func search(in pane: Pane, name: String = "") -> SavedSearch {
+        let list = pane.list
+        return SavedSearch(name: name, folder: pane.history.current.path, words: list.filter.trimmingCharacters(in: .whitespaces), isDeep: list.searchesSubfolders, isInside: list.searchesInside, rules: list.rules)
+    }
+
+    /// Highlights a kept search while exactly that is on screen.
+    private func markSearch() {
+        var now = search(in: active)
+        sidebar.search = !list.isFiltering ? nil : Settings.searches.first { (now.id, now.name) = ($0.id, $0.name); return now == $0 }?.id
+    }
+
+    private func keepSearch(of pane: Pane) {
+        activate(pane)
+        guard pane.list.isFiltering else { return NSSound.beep() }
+        var new = search(in: pane)
+        Task {
+            guard let name = await SavedSearch.askForName(new.usualName, title: text("Keep This Search"), button: text("Save"), window: window) else { return }
+            new.name = name
+            Settings.searches.append(new)
+            markSearch()
+        }
+    }
+
+    /// Goes to the folder of a kept search and searches there again.
+    func look(for search: SavedSearch) {
+        var isFolder: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: search.folder, isDirectory: &isFolder), isFolder.boolValue else {
+            sidebar.markCurrent(history.current)
+            let alert = NSAlert()
+            alert.messageText = text("The folder of this search is not there.")
+            alert.informativeText = (search.folder as NSString).abbreviatingWithTildeInPath
+            if let window { alert.beginSheetModal(for: window) }
+            return
+        }
+        let folder = URL(filePath: search.folder, directoryHint: .isDirectory)
+        leaveCover()
+        if history.current.standardizedFileURL.path != folder.standardizedFileURL.path { go(to: folder) } else { list.endSearch() }
+        list.begin(search)
+        filterItem?.searchField.stringValue = search.words
+        focusFiles()
     }
 
     /// Goes to the folder of a file and selects it.
@@ -774,6 +916,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             item.title = text(list.showsHiddenFiles ? "Hide Hidden Files" : "Show Hidden Files")
             return true
         case #selector(openHistory(_:)): item.isHidden = !Settings.keepsHistory
+        case #selector(compareFolders(_:)): item.isHidden = !Settings.shows(Settings.compare)
         case #selector(toggleTwoPanes(_:)): item.state = panes.count > 1 ? .on : .off
         case #selector(copyToOtherPane(_:)), #selector(moveToOtherPane(_:)): return panes.count > 1 && !list.selectedItems.isEmpty
         case #selector(showAsIcons(_:)): item.state = list.mode == .icons ? .on : .off
@@ -797,7 +940,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     // MARK: Toolbar
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.sidebarTrackingSeparator, Self.backForward, .flexibleSpace, Self.viewSwitch, Self.newFolderItem, Self.splitButton, Self.drawerButton, Self.searchItem]
+        [.sidebarTrackingSeparator, Self.backForward, .flexibleSpace, Self.viewSwitch, Self.newFolderItem, Self.splitButton, Self.compareButton, Self.drawerButton, Self.searchItem]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -816,6 +959,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             item.action = #selector(toggleTwoPanes(_:))
             splitItem = item
             updateSplitButton()
+            return item
+        }
+        if identifier == Self.compareButton {
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            item.label = text("Compare")
+            item.toolTip = text("Compare Both Folders")
+            item.image = NSImage(systemSymbolName: "arrow.left.arrow.right", accessibilityDescription: text("Compare Both Folders"))
+            item.isBordered = true
+            item.target = self
+            item.action = #selector(compareFolders(_:))
+            item.isHidden = true
+            compareItem = item
             return item
         }
         if identifier == Self.drawerButton {

@@ -72,7 +72,7 @@ extension AppTests.PasteTests {
         // Going elsewhere ends the search.
         controller.go(to: root.appending(path: "Ziel"))
         try await wait { list.searchResults == nil && list.allItems.count == 2 && list.shownRoot.count == 2 }
-        #expect(list.scope.isHidden)
+        #expect(list.searchBar.isHidden)
     }
 
     @Test func rightClickEntries() async throws {

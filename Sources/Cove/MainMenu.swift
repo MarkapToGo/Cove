@@ -88,6 +88,7 @@ enum MainMenu {
             item(menu, text("Shelf"), #selector(BrowserWindowController.openShelf(_:)), "a", [.command, .control])
             item(menu, text("History"), #selector(BrowserWindowController.openHistory(_:)), "y", [.command, .shift])
             item(menu, text("Folder Sizes"), #selector(BrowserWindowController.openFolderSizes(_:)), "s", [.command, .shift])
+            item(menu, text("Compare Both Folders"), #selector(BrowserWindowController.compareFolders(_:)), "k", [.command, .control])
             menu.addItem(.separator())
             item(menu, text("Show Hidden Files"), #selector(BrowserWindowController.toggleHiddenFiles(_:)), ".", [.command, .shift])
             item(menu, text("Reload"), #selector(BrowserWindowController.reloadFolder(_:)), "r")

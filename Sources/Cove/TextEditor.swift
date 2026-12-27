@@ -210,6 +210,24 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
         showName()
     }
 
+    /// Shows the first place with these words, and ⌘G goes on to the next.
+    func look(for words: String, inLine number: Int) {
+        guard number > 0, number <= lines.count else { return }
+        if mode == .read { mode = .edit }
+        let whole = editor.string as NSString, line = whole.lineRange(for: NSRange(location: lines.starts[number - 1], length: 0))
+        let place = words.isEmpty ? NSRange(location: NSNotFound, length: 0) : whole.range(of: words, options: .caseInsensitive, range: line)
+        editor.setSelectedRange(place.location == NSNotFound ? NSRange(location: line.location, length: 0) : place)
+        window?.layoutIfNeeded()
+        editor.scrollRangeToVisible(editor.selectedRange())
+        guard place.location != NSNotFound else { return }
+        editor.showFindIndicator(for: place)
+        if NSPasteboard.forFiles === NSPasteboard.general {
+            let find = NSPasteboard(name: .find)
+            find.clearContents()
+            find.setString(words, forType: .string)
+        }
+    }
+
     func textViewDidChangeSelection(_ notification: Notification) {
         // While typing, the text has changed already, and its lines are counted right after.
         guard notification.object as? NSTextView === editor, lines.line(at: editor.selectedRange().location) != line else { return }

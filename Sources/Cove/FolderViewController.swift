@@ -47,6 +47,12 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     /// The keyboard or mouse came here.
     var onFocus: (() -> Void)?
     var onRenameMany: (() -> Void)?
+    var onCompare: ((_ left: URL, _ right: URL) -> Void)?
+    /// What is chosen in the other pane, if it is one thing.
+    var comparePartner: (() -> FileItem?)?
+    /// What comparing found out, by path.
+    var marks: [String: FolderCompare.State] = [:] { didSet { if marks != oldValue { refreshLooks() } } }
+    func mark(of file: FileItem) -> FolderCompare.State? { marks.isEmpty ? nil : marks[file.url.standardizedFileURL.path] }
     var onOpenBeside: ((URL) -> Void)?
     var onShelve: (([URL]) -> Void)?
     var onSendAcross: ((_ files: [URL], _ moving: Bool) -> Void)?
@@ -76,7 +82,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     private let iconScroll = NSScrollView()
     let pathBar = PathBar()
     let header = PaneHeader()
-    private var topWithHeader: [NSLayoutConstraint] = [], topAlone: [NSLayoutConstraint] = []
+    private var topWithHeader: [NSLayoutConstraint] = [], topAlone: [NSLayoutConstraint] = [], topWithSearch: [NSLayoutConstraint] = []
+    private var searchTop = NSLayoutConstraint(), searchTopWithHeader = NSLayoutConstraint()
     private let status = NSTextField(labelWithString: "")
     private var statusEnd = NSLayoutConstraint()
     private let message = NSTextField(wrappingLabelWithString: "")
@@ -131,6 +138,11 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         place.title = text("Where")
         place.width = 180
         outline.addTableColumn(place)
+        let found = NSTableColumn(identifier: Self.foundColumn)
+        found.title = text("Found in the File")
+        found.width = 300
+        found.minWidth = 100
+        outline.addTableColumn(found)
         outline.outlineTableColumn = outline.tableColumns.first
         outline.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
         outline.style = .inset
@@ -142,8 +154,9 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         outline.autosaveName = "FileList"
         outline.autosaveTableColumns = true
         // The saved columns may come from a window with two panes.
-        outline.tableColumn(withIdentifier: .init(ListOrder.Key.kind.rawValue))?.isHidden = false
+        for key in [ListOrder.Key.kind, .size, .modified] { outline.tableColumn(withIdentifier: .init(key.rawValue))?.isHidden = false }
         place.isHidden = true
+        found.isHidden = true
         outline.dataSource = self
         outline.delegate = self
         outline.target = self
@@ -225,14 +238,13 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
 
         let line = NSBox()
         line.boxType = .separator
-        scope.segmentCount = 2
-        scope.setLabel(text("This Folder"), forSegment: 0)
-        scope.setLabel(text("Subfolders Too"), forSegment: 1)
-        scope.selectedSegment = 0
-        scope.controlSize = .small
         scope.target = self
         scope.action = #selector(scopeChosen(_:))
-        scope.isHidden = true
+        searchBar.inside.target = self
+        searchBar.inside.action = #selector(insideChosen(_:))
+        searchBar.inside.state = searchesInside ? .on : .off
+        searchBar.onChange = { [weak self] in self.map { $0.rules = $0.searchBar.rules } }
+        searchBar.isHidden = true
         header.isHidden = true
         header.onChoose = { [weak self] in
             guard let self else { return }
@@ -240,15 +252,19 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         }
         topAlone = [scroll, iconScroll, columns].map { $0.topAnchor.constraint(equalTo: view.topAnchor) }
         topWithHeader = [scroll, iconScroll, columns].map { $0.topAnchor.constraint(equalTo: header.bottomAnchor) }
-        for part in [scroll, iconScroll, columns, header, scope, line, pathBar, status, pauseButton, cancelButton, message, allowButton, spinner] as [NSView] {
+        topWithSearch = [scroll, iconScroll, columns].map { $0.topAnchor.constraint(equalTo: searchBar.bottomAnchor) }
+        for part in [scroll, iconScroll, columns, header, searchBar, line, pathBar, status, pauseButton, cancelButton, message, allowButton, spinner] as [NSView] {
             part.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(part)
         }
         statusEnd = status.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14)
+        searchTop = searchBar.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
+        searchTopWithHeader = searchBar.topAnchor.constraint(equalTo: header.bottomAnchor)
+        searchTop.isActive = true
         NSLayoutConstraint.activate(topAlone)
         NSLayoutConstraint.activate([
-            scope.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
-            scope.centerYAnchor.constraint(equalTo: pathBar.centerYAnchor),
+            searchBar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            searchBar.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             header.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -295,13 +311,31 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     var isNarrow = false {
         didSet {
             guard isNarrow != oldValue else { return }
-            outline.tableColumn(withIdentifier: .init(ListOrder.Key.kind.rawValue))?.isHidden = isNarrow
             header.isHidden = !isNarrow
-            NSLayoutConstraint.deactivate(isNarrow ? topAlone : topWithHeader)
-            NSLayoutConstraint.activate(isNarrow ? topWithHeader : topAlone)
+            showTop()
+            showColumns()
             view.layoutSubtreeIfNeeded()
             outline.sizeToFit()
         }
+    }
+
+    /// The files begin below whatever stands above them.
+    private func showTop() {
+        NSLayoutConstraint.deactivate(topAlone + topWithHeader + topWithSearch + [searchTop, searchTopWithHeader])
+        (isNarrow ? searchTopWithHeader : searchTop).isActive = true
+        NSLayoutConstraint.activate(!searchBar.isHidden ? topWithSearch : isNarrow ? topWithHeader : topAlone)
+    }
+
+    /// While searching, other things about the files matter.
+    private func showColumns() {
+        let isAway = searchResults != nil && searchesSubfolders, hasLines = searchResults != nil && isLookingInside
+        let hidden: [(NSUserInterfaceItemIdentifier, Bool)] = [
+            (.init(ListOrder.Key.kind.rawValue), isNarrow || hasLines), (.init(ListOrder.Key.size.rawValue), hasLines), (.init(ListOrder.Key.modified.rawValue), hasLines && isNarrow),
+            (Self.whereColumn, !isAway), (Self.foundColumn, !hasLines),
+        ]
+        var isNew = false
+        for (id, isHidden) in hidden { if let column = outline.tableColumn(withIdentifier: id), column.isHidden != isHidden { column.isHidden = isHidden; isNew = true } }
+        if isNew { outline.sizeToFit() }
     }
 
     // MARK: Filter
@@ -316,58 +350,134 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             select(selected, scrolling: true)
             finishShowing()
             selectionChanged()
+            onSearchChanged?()
         }
     }
 
     // MARK: Search in subfolders
 
-    private static let whereColumn = NSUserInterfaceItemIdentifier("where")
+    private static let whereColumn = NSUserInterfaceItemIdentifier("where"), foundColumn = NSUserInterfaceItemIdentifier("found")
+    nonisolated private static let mostResults = 2000
     /// Found items while searching below this folder, otherwise nil.
     private(set) var searchResults: [Node]?
     private var searchStop: FileOperations.Cancellation?
     private(set) var isSearching = false
-    let scope = NSSegmentedControl()
+    let searchBar = SearchBar()
+    var scope: NSSegmentedControl { searchBar.scope }
+    /// Where the words are in the files that were found.
+    private(set) var foundLines: [URL: FolderSearch.Found] = [:]
+
+    /// Also what is written in the files counts. Stays as it was chosen, for all windows.
+    private var usuallyInside = UserDefaults.standard.bool(forKey: Settings.searchesInside)
+    /// It was switched in the settings or in another window. A kept search has its own say until then.
+    func adoptSearch() {
+        let now = UserDefaults.standard.bool(forKey: Settings.searchesInside)
+        if now != usuallyInside { usuallyInside = now; searchesInside = now }
+    }
+    lazy var searchesInside = usuallyInside {
+        didSet {
+            guard searchesInside != oldValue else { return }
+            searchBar.inside.state = searchesInside ? .on : .off
+            searchAgain()
+        }
+    }
+    @objc private func insideChosen(_ sender: Any?) {
+        searchesInside = searchBar.inside.state == .on
+        UserDefaults.standard.set(searchesInside, forKey: Settings.searchesInside)
+        NotificationCenter.default.post(name: .settingsChanged, object: nil)
+    }
+
+    /// Kind, date and size.
+    var rules = SearchRules() {
+        didSet {
+            guard rules != oldValue else { return }
+            if searchBar.rules != rules { searchBar.rules = rules }
+            searchAgain()
+        }
+    }
+
+    /// The bar opens before the first letter is typed.
+    var showsSearchBar = false { didSet { if showsSearchBar != oldValue { showSearchBar() } } }
+    private func showSearchBar() {
+        let isShown = showsSearchBar || isFiltering
+        searchBar.canSave = isFiltering
+        guard searchBar.isHidden == isShown else { return }
+        searchBar.isHidden = !isShown
+        showTop()
+        view.layoutSubtreeIfNeeded()
+    }
+
+    private func searchAgain() {
+        guard isViewLoaded else { return }
+        startSearch()
+        showRoot()
+        finishShowing()
+        selectionChanged()
+        onSearchChanged?()
+    }
+    /// Words, place or rules are others now.
+    var onSearchChanged: (() -> Void)?
+
+    /// Begins a whole search at once, also before the folder was read.
+    func begin(_ search: SavedSearch) {
+        isBeginning = true
+        filter = search.words
+        searchesSubfolders = search.isDeep
+        searchesInside = search.isInside
+        rules = search.rules
+        isBeginning = false
+        searchAgain()
+    }
+    private var isBeginning = false
+
+    /// Nothing is searched for any more.
+    func endSearch() {
+        showsSearchBar = false
+        rules = SearchRules()
+        filter = ""
+        searchesInside = usuallyInside
+        showSearchBar()
+    }
+
+    private var isLookingInside: Bool { searchesInside && !filter.allSatisfy(\.isWhitespace) }
 
     var searchesSubfolders = false {
         didSet {
             guard searchesSubfolders != oldValue else { return }
             scope.selectedSegment = searchesSubfolders ? 1 : 0
-            startSearch()
-            showRoot()
-            finishShowing()
-            selectionChanged()
+            searchAgain()
         }
     }
 
     @objc private func scopeChosen(_ sender: Any?) { searchesSubfolders = scope.selectedSegment == 1 }
 
     private func startSearch() {
+        guard !isBeginning else { return }
         searchStop?.cancel()
-        scope.isHidden = !isFiltering
-        pathBar.isHidden = isFiltering
-        let isDeep = isFiltering && searchesSubfolders
-        if let place = outline.tableColumn(withIdentifier: Self.whereColumn), place.isHidden == isDeep {
-            place.isHidden = !isDeep
-            outline.sizeToFit()
-        }
-        isSearching = isDeep
-        guard isDeep else { searchResults = nil; return }
+        showSearchBar()
+        // Without looking further than this folder, its files are all there already.
+        let isFar = isFiltering && (searchesSubfolders || isLookingInside)
+        isSearching = isFar
+        defer { showColumns() }
+        guard isFar else { searchResults = nil; foundLines = [:]; return }
         searchResults = searchResults ?? []
         let stop = FileOperations.Cancellation()
         searchStop = stop
         let folder = root.url, hidden = showsHiddenFiles, matches = NameMatch.filter(filter, tags: Self.tagNames), order = order, shown = root
+        let isDeep = searchesSubfolders, rules = rules, inside = isLookingInside ? TextSearch(filter) : nil
         Task {
             // Wait for a pause in typing.
             try? await Task.sleep(for: .milliseconds(200))
             guard !stop.isCancelled else { return }
-            var items: [FileItem] = []
-            let (batches, more) = AsyncStream.makeStream(of: [FileItem].self)
+            var items: [FileItem] = [], lines: [URL: FolderSearch.Found] = [:]
+            let (batches, more) = AsyncStream.makeStream(of: [FolderSearch.Found].self)
             Task {
-                await Background.run { FolderSearch.find(in: folder, includeHidden: hidden, cancellation: stop, matches: matches) { more.yield($0) } }
+                await Background.run { FolderSearch.find(in: folder, isDeep: isDeep, includeHidden: hidden, limit: Self.mostResults, rules: rules, inside: inside, cancellation: stop, matches: matches) { more.yield($0) } }
                 more.finish()
             }
             @MainActor func show() {
                 let selected = selectedNodes(in: mode), known = Dictionary((searchResults ?? []).map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+                foundLines = lines
                 searchResults = order.sorted(items).map { item in
                     guard let old = known[item.url], old.item == item else { return Node(url: item.url, item: item) }
                     return old
@@ -380,7 +490,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             }
             for await batch in batches {
                 guard !stop.isCancelled, root === shown else { return }
-                items += batch
+                items += batch.map(\.item)
+                for found in batch where found.count > 0 { lines[found.item.url] = found }
                 if renaming == nil { show() }
             }
             guard !stop.isCancelled, root === shown else { return }
@@ -395,7 +506,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         return folder.hasPrefix(base + "/") ? String(folder.dropFirst(base.count + 1)) : text("This Folder")
     }
 
-    private var isFiltering: Bool { !filter.allSatisfy(\.isWhitespace) }
+    var isFiltering: Bool { !filter.allSatisfy(\.isWhitespace) || !rules.isEmpty }
 
     /// Puts the keyboard on the files, with something selected.
     func focusResults() {
@@ -501,7 +612,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     private func showRoot() {
         let matches = NameMatch.filter(filter, tags: isFiltering ? Self.tagNames : [])
         let all = root.children ?? []
-        shownRoot = searchResults ?? (isFiltering ? all.filter { matches($0.item?.name ?? "", $0.url) } : all)
+        shownRoot = searchResults ?? (isFiltering ? all.filter { matches($0.item?.name ?? "", $0.url) && (rules.isEmpty || $0.item.map { rules.fits($0) } == true) } : all)
         outline.reloadData()
         if mode == .columns { if columns.columns.first?.node === root { columns.update(root, shownRoot) } else { columns.start(root, shownRoot) } }
         showIcons()
@@ -532,9 +643,9 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         loadViewIfNeeded()
         finishRenaming(cancelled: true)
         let node = Node(url: url, item: nil)
-        if url != root.url, !filter.isEmpty {
+        if url != root.url, isFiltering || showsSearchBar {
             root = node
-            filter = ""
+            endSearch()
             // The new folder is not loaded yet, so end the search here.
             startSearch()
             onFilterCleared?()
@@ -675,7 +786,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     }
 
     private func finishShowing() {
-        message.stringValue = root.children?.isEmpty == true ? text("This folder is empty") : isSearching ? text("Searching …") : text("Nothing here matches “%@”", filter)
+        message.stringValue = root.children?.isEmpty == true ? text("This folder is empty") : isSearching ? text("Searching …") : filter.allSatisfy(\.isWhitespace) ? text("Nothing here fits") : text("Nothing here matches “%@”", filter)
         message.isHidden = !shownRoot.isEmpty
         allowButton.isHidden = true
     }
@@ -762,7 +873,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         if selected > 0 {
             status.stringValue = text("%lld of %lld selected", Int64(selected), Int64(shown))
         } else {
-            status.stringValue = shown == 1 ? text("1 item") : text("%lld items", Int64(shown))
+            status.stringValue = (searchResults?.count ?? 0) >= Self.mostResults ? text("The first %@ found", Self.mostResults.formatted()) : shown == 1 ? text("1 item") : text("%lld items", Int64(shown))
         }
     }
 
@@ -807,7 +918,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             // Whatever a double-click does with archives, this is always here.
             [("Open", #selector(openSelection(_:)))] + (areArchives ? [("Look Inside", #selector(lookInside(_:)))] : []) + openInTab + openBeside + [("Quick Look", #selector(toggleQuickLook(_:))), ("Show in Finder", #selector(showInFinder(_:))), ("Open in Terminal", #selector(openTerminal(_:)))],
             (Settings.cutsFiles ? [("Cut", #selector(cut(_:)))] : []) + [("Copy", #selector(copy(_:))), ("Copy Path", #selector(copyPath(_:)))] + (Settings.shows(Settings.shelf) ? [("Put on Shelf", #selector(putOnShelf(_:)))] : []) + [("Duplicate", #selector(duplicateSelection(_:))), ("Rename", #selector(renameSelection(_:)))],
-            (areArchives ? [("Unpack", #selector(unpackSelection(_:)))] : []) + [("Compress", #selector(compressSelection(_:))), ("Get Info", #selector(showInfo(_:)))],
+            (areArchives ? [("Unpack", #selector(unpackSelection(_:)))] : []) + (comparing(nodes) == nil ? [] : [("Compare", #selector(compareSelection(_:)))]) + [("Compress", #selector(compressSelection(_:))), ("Get Info", #selector(showInfo(_:)))],
         ] + across + [
             [(nodes.contains { CloudDrives.holds($0.url) } ? "Delete Permanently…" : "Move to Trash", #selector(trashSelection(_:)))],
         ]
@@ -961,15 +1072,16 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             for column in 0..<outline.numberOfColumns {
                 let cell = outline.view(atColumn: column, row: row, makeIfNecessary: false)
                 cell?.alphaValue = paleness(file)
-                if column == 0 { (cell as? FileCell)?.dots?.tags = tags(of: file) }
+                if column == 0 { (cell as? FileCell)?.dots?.tags = tags(of: file); (cell as? FileCell)?.mark = mark(of: file) }
             }
         }
         for path in icons.indexPathsForVisibleItems() where iconNodes.indices.contains(path.item) {
             guard let file = iconNodes[path.item].item, let item = icons.item(at: path) as? IconItem else { continue }
             item.view.alphaValue = paleness(file)
             item.dots.tags = tags(of: file)
+            item.mark = mark(of: file)
         }
-        columns.eachVisible { cell, file in cell.alphaValue = paleness(file); cell.dots?.tags = tags(of: file) }
+        columns.eachVisible { cell, file in cell.alphaValue = paleness(file); cell.dots?.tags = tags(of: file); cell.mark = mark(of: file) }
     }
 
     @objc func copyPath(_ sender: Any?) {
@@ -1007,6 +1119,15 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         Task { if let folder = await Background.run({ DirectoryReader.folderTarget(of: url) }) { onOpenBeside?(folder) } }
     }
 
+    /// Two files or two folders: both chosen here, or one here and one in the other pane.
+    private func comparing(_ nodes: [Node]) -> (URL, URL)? {
+        guard Settings.shows(Settings.compare) else { return nil }
+        let items = nodes.compactMap(\.item) + (nodes.count == 1 && isNarrow ? [comparePartner?()].compactMap { $0 } : [])
+        guard items.count == 2, items[0].isFolder == items[1].isFolder, items[0].url != items[1].url else { return nil }
+        return (items[0].url, items[1].url)
+    }
+    @objc private func compareSelection(_ sender: Any?) { if let (left, right) = comparing(nodes(for: sender)) { onCompare?(left, right) } else { NSSound.beep() } }
+
     @objc func openInTab(_ sender: Any?) { open(nodes(for: sender), inTabs: true) }
 
     /// One folder opens here, several open in tabs, and files open in their apps.
@@ -1024,7 +1145,11 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             let archives = resolved.filter { $0.1 == nil && FileOperations.isArchive($0.0) }.map(\.0)
             if !archives.isEmpty { openArchives(archives) }
             for (url, folder) in resolved where folder == nil && !archives.contains(url) {
-                if await Background.run({ OwnWindows.wants(url) }), await OwnWindows.show(url, beside: view.window) { continue }
+                if await Background.run({ OwnWindows.wants(url) }), await OwnWindows.show(url, beside: view.window) {
+                    // Opened at the place where the words are.
+                    if let line = foundLines[url]?.lines.first?.line { TextEditors.shared.open.first { $0.url == url }?.look(for: filter.trimmingCharacters(in: .whitespacesAndNewlines), inLine: line) }
+                    continue
+                }
                 if !NSWorkspace.shared.open(url) { NSSound.beep() }
             }
         }
@@ -1425,6 +1550,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         cell.file = file.url
         cell.alphaValue = paleness(file)
         cell.dots?.tags = tags(of: file)
+        cell.mark = mark(of: file)
         cell.imageView?.image = IconStore.shared.icon(for: file) { [weak cell] icon in
             if cell?.file == file.url, cell?.preview?.isDone != true { cell?.imageView?.image = icon }
         }
@@ -1440,6 +1566,12 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         if column.identifier == Self.whereColumn {
             let cell = view.makeView(withIdentifier: column.identifier, owner: nil) as? FileCell ?? FileCell(.kind, column.identifier)
             cell.show(location(of: file.url))
+            return cell
+        }
+        if column.identifier == Self.foundColumn {
+            let cell = view.makeView(withIdentifier: column.identifier, owner: nil) as? FileCell ?? FileCell(.kind, column.identifier), found = foundLines[file.url]
+            cell.show(found?.lines.first.map { text("Line %@", $0.line.formatted()) + ": " + $0.text + ((found?.count ?? 0) > 1 ? "  +\((found?.count ?? 1) - 1)" : "") } ?? "")
+            cell.toolTip = found.map { $0.lines.map { "\($0.line): \($0.text)" }.joined(separator: "\n") + ($0.count > $0.lines.count ? "\n…" : "") }
             return cell
         }
         guard let key = ListOrder.Key(rawValue: column.identifier.rawValue) else { return nil }
@@ -1515,6 +1647,18 @@ final class FileCell: NSTableCellView, NameCell {
         }
     }
     private var arrow: NSImageView?
+    /// How it compares with the other pane.
+    var mark: FolderCompare.State? {
+        didSet {
+            guard mark != oldValue else { return }
+            if sign == nil { let new = NSImageView(); addSubview(new); sign = new }
+            sign?.image = mark?.image
+            sign?.toolTip = mark?.title
+            sign?.isHidden = mark == nil
+            needsLayout = true
+        }
+    }
+    private var sign: NSImageView?
 
     var nameField: NSTextField? { textField }
     var file: URL?
@@ -1570,6 +1714,10 @@ final class FileCell: NSTableCellView, NameCell {
         if pointsOn {
             arrow?.frame = NSRect(x: right - 10, y: (bounds.height - 12) / 2, width: 10, height: 12)
             right -= 14
+        }
+        if mark != nil {
+            sign?.frame = NSRect(x: right - 15, y: ((bounds.height - 15) / 2).rounded(), width: 15, height: 15)
+            right -= 20
         }
         if let dots, !dots.tags.isEmpty {
             dots.frame = NSRect(x: right - dots.width, y: ((bounds.height - TagDots.height) / 2).rounded(), width: dots.width, height: TagDots.height)

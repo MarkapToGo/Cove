@@ -29,7 +29,7 @@ extension FolderViewController: NSCollectionViewDataSource, NSCollectionViewDele
 
     func collectionView(_ view: NSCollectionView, itemForRepresentedObjectAt path: IndexPath) -> NSCollectionViewItem {
         let item = view.makeItem(withIdentifier: IconItem.id, for: path)
-        if let file = iconNodes[path.item].item { (item as? IconItem)?.show(file, metrics: iconLayout.metrics, paleness: paleness(file), tags: tags(of: file)) }
+        if let file = iconNodes[path.item].item { (item as? IconItem)?.show(file, metrics: iconLayout.metrics, paleness: paleness(file), tags: tags(of: file)); (item as? IconItem)?.mark = mark(of: file) }
         return item
     }
 

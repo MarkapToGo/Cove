@@ -1,13 +1,31 @@
 import AppKit
 import CoveCore
 
-/// The drawer at the bottom of the window: renaming many files, and what takes up space.
+/// The drawer at the bottom of the window: renaming many files, what takes up space, the history, and comparing two folders.
 final class DrawerViewController: NSViewController {
-    enum Tool: Int { case rename, sizes, history }
+    enum Tool: CaseIterable {
+        case rename, sizes, history, compare
+        var title: String {
+            switch self {
+            case .rename: text("Rename")
+            case .sizes: text("Folder Sizes")
+            case .history: text("History")
+            case .compare: text("Compare")
+            }
+        }
+        var isOn: Bool {
+            switch self {
+            case .rename, .sizes: true
+            case .history: Settings.keepsHistory
+            case .compare: Settings.shows(Settings.compare)
+            }
+        }
+    }
 
     var onClose: (() -> Void)?
     let rename = RenamePanel()
     let sizes = SizesPanel()
+    let compare = ComparePanel()
     private let history = HistoryPanel()
     private let tools = NSSegmentedControl()
 
@@ -15,17 +33,12 @@ final class DrawerViewController: NSViewController {
 
     override func loadView() {
         view = NSView()
-        tools.segmentCount = 3
-        tools.setLabel(text("History"), forSegment: 2)
-        tools.setLabel(text("Rename"), forSegment: 0)
-        tools.setLabel(text("Folder Sizes"), forSegment: 1)
-        tools.selectedSegment = 0
         tools.target = self
         tools.action = #selector(toolChosen(_:))
         let close = NSButton(image: NSImage(systemSymbolName: "xmark", accessibilityDescription: text("Close"))!, target: self, action: #selector(closePressed(_:)))
         close.isBordered = false
         close.toolTip = text("Close")
-        for part in [tools, close, rename, sizes, history] as [NSView] {
+        for part in [tools, close, rename, sizes, history, compare] as [NSView] {
             part.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(part)
         }
@@ -35,7 +48,7 @@ final class DrawerViewController: NSViewController {
             close.centerYAnchor.constraint(equalTo: tools.centerYAnchor),
             close.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
         ])
-        for panel in [rename, sizes, history] as [NSView] {
+        for panel in [rename, sizes, history, compare] as [NSView] {
             NSLayoutConstraint.activate([
                 panel.topAnchor.constraint(equalTo: tools.bottomAnchor, constant: 8),
                 panel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
@@ -48,11 +61,14 @@ final class DrawerViewController: NSViewController {
 
     private func showTool() {
         guard isViewLoaded else { return }
-        if tool == .history, !Settings.keepsHistory { tool = .rename; return }
-        tools.segmentCount = Settings.keepsHistory ? 3 : 2
-        if Settings.keepsHistory { tools.setLabel(text("History"), forSegment: 2) }
+        guard tool.isOn else { tool = .rename; return }
+        let all = Tool.allCases.filter(\.isOn)
+        tools.segmentCount = all.count
+        for (index, one) in all.enumerated() { tools.setLabel(one.title, forSegment: index) }
         history.isHidden = tool != .history
-        tools.selectedSegment = tool.rawValue
+        compare.isHidden = tool != .compare
+        if tool != .compare { compare.stop() }
+        tools.selectedSegment = all.firstIndex(of: tool) ?? 0
         rename.isHidden = tool != .rename
         sizes.isHidden = tool != .sizes
         if tool != .sizes { sizes.stop() } else { sizes.start() }
@@ -61,11 +77,14 @@ final class DrawerViewController: NSViewController {
     /// The history was switched on or off.
     func adoptSettings() { showTool() }
 
-    @objc private func toolChosen(_ sender: Any?) { tool = Tool(rawValue: tools.selectedSegment) ?? .rename }
+    @objc private func toolChosen(_ sender: Any?) {
+        let all = Tool.allCases.filter(\.isOn)
+        tool = all.indices.contains(tools.selectedSegment) ? all[tools.selectedSegment] : .rename
+    }
     @objc private func closePressed(_ sender: Any?) { onClose?() }
 }
 
-private func makeTable(_ columns: [(String, String, CGFloat)], owner: NSTableViewDataSource & NSTableViewDelegate) -> (NSTableView, NSScrollView) {
+func makeTable(_ columns: [(String, String, CGFloat)], owner: NSTableViewDataSource & NSTableViewDelegate) -> (NSTableView, NSScrollView) {
     let table = NSTableView(), scroll = NSScrollView()
     for (id, title, width) in columns {
         let column = NSTableColumn(identifier: .init(id))
@@ -86,7 +105,7 @@ private func makeTable(_ columns: [(String, String, CGFloat)], owner: NSTableVie
     return (table, scroll)
 }
 
-private func makeCell(_ table: NSTableView, _ id: String) -> NSTextField {
+func makeCell(_ table: NSTableView, _ id: String) -> NSTextField {
     if let old = table.makeView(withIdentifier: .init(id), owner: nil) as? NSTextField { return old }
     let label = NSTextField(labelWithString: "")
     label.identifier = .init(id)

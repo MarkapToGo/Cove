@@ -119,6 +119,18 @@ final class IconItem: NSCollectionViewItem, NameCell {
 
     private let icon = NSImageView()
     let dots = TagDots()
+    /// How it compares with the other pane.
+    var mark: FolderCompare.State? {
+        didSet {
+            guard mark != oldValue else { return }
+            if sign.superview == nil { view.addSubview(sign) }
+            sign.image = mark?.image
+            sign.toolTip = mark?.title
+            sign.isHidden = mark == nil
+            view.needsLayout = true
+        }
+    }
+    private let sign = NSImageView()
     private let plate = NSView()
     private let namePlate = NSView()
     private let label = NSTextField(wrappingLabelWithString: "")
@@ -213,6 +225,7 @@ final class IconItem: NSCollectionViewItem, NameCell {
         let plateFrame = NSRect(x: ((width - side) / 2 - 4).rounded(), y: 2, width: side + 8, height: side + 8)
         plate.frame = plateFrame
         icon.frame = plateFrame.insetBy(dx: 4, dy: 4)
+        sign.frame = NSRect(x: plateFrame.maxX - 18, y: plateFrame.maxY - 18, width: 16, height: 16)
         let top = plateFrame.maxY + 3
         if isEditing {
             label.frame = NSRect(x: 2, y: top, width: width - 4, height: IconMetrics.nameHeight + 2)

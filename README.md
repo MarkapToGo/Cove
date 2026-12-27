@@ -25,6 +25,10 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 <summary>The same as text</summary>
 
 - **Two panes:** Two folders side by side, each with its own path and view. Press ⌃⌘P.
+- **Compare two folders:** With two panes open, press ⌃⌘K. Cove marks what is new, missing or different, and copies single files across. It always asks before it replaces something.
+- **Compare two files:** Choose two and right-click. The differences stand beside each other, line by line.
+- **Search inside files:** Finds the words in your files and shows the line. Opening a file goes right there. Switch it on in the bar above the files.
+- **Kept searches:** Narrow a search down by kind, date and size, such as "larger than 1 GB", and keep it in the sidebar.
 - **A path you can type:** Click beside the path, or press ⌘L. Tab completes names.
 - **Cut and paste:** ⌘X and ⌘V move files, as in Windows.
 - **Folder tree:** Unfold folders right in the sidebar.

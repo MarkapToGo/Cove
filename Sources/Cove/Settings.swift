@@ -18,6 +18,9 @@ enum Settings {
     /// A double-click opens such files in Cove, and not in their app.
     nonisolated static let textEditor = "TextEditor", markdown = "MarkdownEditor", tables = "TableEditor", trees = "TreeEditor", databases = "DatabaseViewer", fonts = "FontViewer", startsReading = "StartsReading", lineNumbers = "LineNumbers"
     static let folderTree = "FolderTree"
+    /// Off until the user wants it: reading files takes longer than reading names.
+    static let searchesInside = "SearchInsideFiles"
+    static let compare = "Compare"
     nonisolated static let drives = "ShowDrives", trash = "ShowTrash"
     /// Off until the user wants it. It makes the sidebar busier.
     static var showsTree: Bool { UserDefaults.standard.bool(forKey: folderTree) }
@@ -152,14 +155,21 @@ enum Settings {
 
     /// The sections of the sidebar.
     nonisolated enum Part: String, CaseIterable, Sendable {
-        case favorites, recents, locations
+        case favorites, searches, recents, locations
         @MainActor var title: String {
             switch self {
             case .favorites: text("Favorites")
+            case .searches: text("Searches")
             case .recents: text("Recent")
             case .locations: text("Locations")
             }
         }
+    }
+
+    /// Searches that were kept, in the order of the sidebar.
+    nonisolated static var searches: [SavedSearch] {
+        get { UserDefaults.standard.data(forKey: "Searches").flatMap { try? JSONDecoder().decode([SavedSearch].self, from: $0) } ?? [] }
+        set { if let data = try? JSONEncoder().encode(newValue) { save(data, forKey: "Searches") } }
     }
 
     nonisolated static let recents = "ShowRecents"
@@ -339,6 +349,8 @@ struct SettingsView: View {
     @AppStorage(Settings.foldersOnTop) private var foldersOnTop = true
     @AppStorage(Settings.hiddenFiles) private var hiddenFiles = false
     @AppStorage(Settings.folderSizes) private var folderSizes = true
+    @AppStorage(Settings.searchesInside) private var searchesInside = false
+    @AppStorage(Settings.compare) private var compare = true
     @AppStorage(Settings.history) private var history = true
     @AppStorage(Settings.menuIcons) private var menuIcons = true
     @AppStorage(Settings.terminalButton) private var terminalButton = false
@@ -397,6 +409,14 @@ struct SettingsView: View {
                 Toggle(text("Keep folders on top when sorting by name"), isOn: $foldersOnTop)
                 Toggle(text("Show Hidden Files"), isOn: $hiddenFiles)
                 Toggle(text("Show folder sizes in the list"), isOn: $folderSizes)
+                Toggle(isOn: $searchesInside) {
+                    Text(text("Also search inside files"))
+                    Text(text("Finds files with the words written in them. The bar above the results has the same switch."))
+                }
+                Toggle(isOn: $compare) {
+                    Text(text("Compare folders and files"))
+                    Text(text("With two panes, a button at the top shows what is new, missing or different. Two chosen files can be compared with a right-click."))
+                }
                 Toggle(text("Show icons in right-click menus"), isOn: $menuIcons)
                 Toggle(isOn: $terminalButton) {
                     Text(text("Terminal button beside the path"))
@@ -607,7 +627,7 @@ struct SettingsView: View {
         .onChange(of: hiddenFiles) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: folderSizes) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: history) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
-        .onChange(of: [shelf, diskSpace, driveIcons, recents, folderTree, terminalButton]) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
+        .onChange(of: [searchesInside, compare, shelf, diskSpace, driveIcons, recents, folderTree, terminalButton]) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: [remembersViews, colorsCode, lineNumbers]) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: standardMode) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: look) { Settings.applyLook() }
