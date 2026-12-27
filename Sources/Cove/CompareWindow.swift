@@ -31,25 +31,28 @@ final class CompareWindowController: ScaledWindowController, NSWindowDelegate, N
     let left: URL, right: URL
     var onClose: (() -> Void)?
     private(set) var lines: LineCompare
+    /// The files differ in something that no line shows.
+    private(set) var differsUnseen: Bool
     /// Rows of "lines". Nil where some are left out.
     private(set) var rows: [Int?] = []
     let table = CompareTable(), stepper = NSSegmentedControl(), onlyButton = NSButton(checkboxWithTitle: text("Only Differences"), target: nil, action: nil)
     private var stamps: [TextFile.Stamp?]
     private var size: CGFloat = (12 * Scale.factor).rounded()
 
-    nonisolated struct Texts: Sendable { let lines: LineCompare, stamps: [TextFile.Stamp?] }
+    nonisolated struct Texts: Sendable { let lines: LineCompare, differsUnseen: Bool, stamps: [TextFile.Stamp?] }
 
     /// Nil if one of them is no text.
     static func read(_ left: URL, _ right: URL) async -> Texts? {
         await Background.run {
             let stamps = [TextFile.Stamp(left), TextFile.Stamp(right)]
             guard let a = TextEditors.read(left), let b = TextEditors.read(right) else { return nil }
-            return Texts(lines: LineCompare(a.text, b.text), stamps: stamps)
+            let lines = LineCompare(a.text, b.text)
+            return Texts(lines: lines, differsUnseen: lines.changes.isEmpty && !FileManager.default.contentsEqual(atPath: left.path, andPath: right.path), stamps: stamps)
         }
     }
 
     init(_ left: URL, _ right: URL, _ texts: Texts) {
-        (self.left, self.right, lines, stamps) = (left, right, texts.lines, texts.stamps)
+        (self.left, self.right, lines, differsUnseen, stamps) = (left, right, texts.lines, texts.differsUnseen, texts.stamps)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
         super.init(window: window)
         window.title = left.lastPathComponent == right.lastPathComponent ? left.lastPathComponent : "\(left.lastPathComponent) ↔ \(right.lastPathComponent)"
@@ -119,7 +122,7 @@ final class CompareWindowController: ScaledWindowController, NSWindowDelegate, N
         let left = left, right = right, old = stamps
         Task {
             guard await Background.run({ [TextFile.Stamp(left), TextFile.Stamp(right)] }) != old, let new = await Self.read(left, right) else { return }
-            (lines, stamps) = (new.lines, new.stamps)
+            (lines, differsUnseen, stamps) = (new.lines, new.differsUnseen, new.stamps)
             fill()
         }
     }
@@ -129,7 +132,7 @@ final class CompareWindowController: ScaledWindowController, NSWindowDelegate, N
         rows = isOnly ? lines.around() : lines.rows.indices.map { $0 }
         onlyButton.isEnabled = !lines.changes.isEmpty
         stepper.isEnabled = !lines.changes.isEmpty
-        window?.subtitle = lines.changes.isEmpty ? text("The files are the same.") : lines.changes.count == 1 ? text("1 difference") : text("%@ differences", lines.changes.count.formatted())
+        window?.subtitle = differsUnseen ? text("Only line endings or encoding are different.") : lines.changes.isEmpty ? text("The files are the same.") : lines.changes.count == 1 ? text("1 difference") : text("%@ differences", lines.changes.count.formatted())
         table.rowHeight = (size * 1.45).rounded()
         table.reloadData()
     }

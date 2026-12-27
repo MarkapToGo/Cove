@@ -152,6 +152,26 @@ struct CompareTests {
         #expect(FolderCompare(left, bench.root.appending(path: "fehlt"), includeHidden: false, cancellation: .init())?.refused == 1)
     }
 
+    /// Folders and files that are only in the cloud are named, but neither opened nor read.
+    @Test func leavesTheCloudAlone() throws {
+        let bench = try Workbench()
+        for side in ["links", "rechts"] { try bench.file(side + "/fern/a.txt", side); try bench.file(side + "/nah/a.txt", side); try bench.file(side + "/nah/wort.txt", "das wort") }
+        let left = bench.root.appending(path: "links"), right = bench.root.appending(path: "rechts")
+        var far = stat()
+        #expect(lstat(right.appending(path: "fern").path, &far) == 0)
+        let it = try #require(FolderCompare(left, right, includeHidden: false, cancellation: .init(), isAway: { $0.st_ino == far.st_ino }))
+        #expect(it.entries.map(\.path) == ["fern", "nah/a.txt"] && it.entries[0].state == .unread && it.entries[0].isFolder && it.refused == 0 && it.count(.unread) == 1)
+
+        // Searching inside: the name still counts where nothing may be read.
+        func found(_ words: String) -> [String] {
+            final class Found: @unchecked Sendable { var all: [FolderSearch.Found] = [] }
+            let box = Found()
+            FolderSearch.find(in: left, includeHidden: false, inside: TextSearch(words), mayRead: { !$0.path.contains("/nah/") }, cancellation: .init(), matches: { name, _ in NameMatch.filter(words)(name) }) { box.all += $0 }
+            return box.all.map { "\($0.item.name) \($0.count)" }
+        }
+        #expect(found("wort") == ["wort.txt 0"] && found("links") == ["a.txt 1"])
+    }
+
     /// The difference is only in the last byte of a file longer than one reading.
     @Test func readsToTheEnd() throws {
         let bench = try Workbench(), text = String(repeating: "x", count: 600_000)

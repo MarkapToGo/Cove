@@ -49,7 +49,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     var onRenameMany: (() -> Void)?
     var onCompare: ((_ left: URL, _ right: URL) -> Void)?
     /// What is chosen in the other pane, if it is one thing.
-    var comparePartner: (() -> FileItem?)?
+    var comparePartner: (() -> (item: FileItem, isLeft: Bool)?)?
     /// What comparing found out, by path.
     var marks: [String: FolderCompare.State] = [:] { didSet { if marks != oldValue { refreshLooks() } } }
     func mark(of file: FileItem) -> FolderCompare.State? { marks.isEmpty ? nil : marks[file.url.standardizedFileURL.path] }
@@ -372,9 +372,11 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     /// It was switched in the settings or in another window. A kept search has its own say until then.
     func adoptSearch() {
         let now = UserDefaults.standard.bool(forKey: Settings.searchesInside)
-        if now != usuallyInside { usuallyInside = now; searchesInside = now }
+        if now != usuallyInside { usuallyInside = now; searchesInside = insideByDefault }
     }
-    lazy var searchesInside = usuallyInside {
+    /// Looking inside files on a cloud drive downloads them, so there it is off until someone asks for it.
+    private var insideByDefault: Bool { usuallyInside && !CloudDrives.holds(root.url) }
+    lazy var searchesInside = insideByDefault {
         didSet {
             guard searchesInside != oldValue else { return }
             searchBar.inside.state = searchesInside ? .on : .off
@@ -383,6 +385,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     }
     @objc private func insideChosen(_ sender: Any?) {
         searchesInside = searchBar.inside.state == .on
+        // On a cloud drive that is only meant for now.
+        guard !CloudDrives.holds(root.url) else { return }
         UserDefaults.standard.set(searchesInside, forKey: Settings.searchesInside)
         NotificationCenter.default.post(name: .settingsChanged, object: nil)
     }
@@ -408,7 +412,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     }
 
     private func searchAgain() {
-        guard isViewLoaded else { return }
+        guard isViewLoaded, !isBeginning else { return }
         startSearch()
         showRoot()
         finishShowing()
@@ -421,6 +425,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     /// Begins a whole search at once, also before the folder was read.
     func begin(_ search: SavedSearch) {
         isBeginning = true
+        usualScope = usualScope ?? searchesSubfolders
         filter = search.words
         searchesSubfolders = search.isDeep
         searchesInside = search.isInside
@@ -429,13 +434,17 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         searchAgain()
     }
     private var isBeginning = false
+    /// Where the user searches otherwise, while a kept search has its own say.
+    private var usualScope: Bool?
 
     /// Nothing is searched for any more.
     func endSearch() {
         showsSearchBar = false
         rules = SearchRules()
         filter = ""
-        searchesInside = usuallyInside
+        searchesInside = insideByDefault
+        if let usualScope { searchesSubfolders = usualScope }
+        usualScope = nil
         showSearchBar()
     }
 
@@ -449,7 +458,10 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         }
     }
 
-    @objc private func scopeChosen(_ sender: Any?) { searchesSubfolders = scope.selectedSegment == 1 }
+    @objc private func scopeChosen(_ sender: Any?) {
+        usualScope = nil
+        searchesSubfolders = scope.selectedSegment == 1
+    }
 
     private func startSearch() {
         guard !isBeginning else { return }
@@ -465,6 +477,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         searchStop = stop
         let folder = root.url, hidden = showsHiddenFiles, matches = NameMatch.filter(filter, tags: Self.tagNames), order = order, shown = root
         let isDeep = searchesSubfolders, rules = rules, inside = isLookingInside ? TextSearch(filter) : nil
+        // Drives below an ordinary folder are not read either.
+        let isOnDrive = CloudDrives.holds(folder)
         Task {
             // Wait for a pause in typing.
             try? await Task.sleep(for: .milliseconds(200))
@@ -472,7 +486,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             var items: [FileItem] = [], lines: [URL: FolderSearch.Found] = [:]
             let (batches, more) = AsyncStream.makeStream(of: [FolderSearch.Found].self)
             Task {
-                await Background.run { FolderSearch.find(in: folder, isDeep: isDeep, includeHidden: hidden, limit: Self.mostResults, rules: rules, inside: inside, cancellation: stop, matches: matches) { more.yield($0) } }
+                await Background.run { FolderSearch.find(in: folder, isDeep: isDeep, includeHidden: hidden, limit: Self.mostResults, rules: rules, inside: inside, mayRead: { isOnDrive || !CloudDrives.holds($0) }, cancellation: stop, matches: matches) { more.yield($0) } }
                 more.finish()
             }
             @MainActor func show() {
@@ -642,8 +656,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     func show(_ url: URL, selecting child: URL? = nil) {
         loadViewIfNeeded()
         finishRenaming(cancelled: true)
-        let node = Node(url: url, item: nil)
-        if url != root.url, isFiltering || showsSearchBar {
+        let node = Node(url: url, item: nil), isOther = url != root.url
+        if isOther, isFiltering || showsSearchBar {
             root = node
             endSearch()
             // The new folder is not loaded yet, so end the search here.
@@ -651,6 +665,12 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             onFilterCleared?()
         }
         root = node
+        if isOther {
+            isBeginning = true
+            searchesInside = insideByDefault
+            isBeginning = false
+        }
+        searchBar.isOnDrive = CloudDrives.holds(url)
         pathsToSelect = child.map { [$0.standardizedFileURL.path] } ?? []
         renameWhenShown = false
         pathBar.url = url
@@ -1122,7 +1142,9 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     /// Two files or two folders: both chosen here, or one here and one in the other pane.
     private func comparing(_ nodes: [Node]) -> (URL, URL)? {
         guard Settings.shows(Settings.compare) else { return nil }
-        let items = nodes.compactMap(\.item) + (nodes.count == 1 && isNarrow ? [comparePartner?()].compactMap { $0 } : [])
+        var items = nodes.compactMap(\.item)
+        // Left stays left, whichever pane was clicked.
+        if nodes.count == 1, isNarrow, let partner = comparePartner?() { items.insert(partner.item, at: partner.isLeft ? 0 : items.count) }
         guard items.count == 2, items[0].isFolder == items[1].isFolder, items[0].url != items[1].url else { return nil }
         return (items[0].url, items[1].url)
     }

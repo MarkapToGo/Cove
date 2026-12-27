@@ -73,6 +73,108 @@ extension AppTests.PasteTests {
         #expect(compare.result == nil && controller.panes[0].list.marks.isEmpty)
     }
 
+    /// The list stays with the chosen entries, and only a click leads the panes elsewhere.
+    @Test func theListKeepsWhatIsChosen() async throws {
+        defer { cleanUp(); FileChanges.shared.answer = nil }
+        try write("Alt/aaa.txt", "x"); try write("Alt/config/a.toml", "a = 1"); try write("Neu/config/a.toml", "a = 2"); try write("Alt/mods/neu.jar", "neu")
+        for side in ["Alt", "Neu"] { try write(side + "/mods/gleich.jar", "gleich") }
+        controller.panes[0].list.mode = .list
+        controller.go(to: root.appending(path: "Alt"))
+        controller.toggleTwoPanes(nil)
+        let compare = controller.drawer.compare, left = controller.panes[0].list, right = controller.panes[1].list
+        right.onOpenFolder?(root.appending(path: "Neu"))
+        try await wait { right.root.url.lastPathComponent == "Neu" }
+        controller.compareFolders(nil)
+        try await wait { compare.result != nil && !compare.isRunning }
+        #expect(compare.shown.map(\.path) == ["aaa.txt", "config/a.toml", "mods/neu.jar"] && compare.renew.isHidden)
+        var chosen: [String] { compare.table.selectedRowIndexes.map { compare.shown[$0].path } }
+
+        // Another choice of what is listed.
+        compare.table.selectRowIndexes([1], byExtendingSelection: false)
+        try await wait { left.root.url.lastPathComponent == "config" && right.root.url.lastPathComponent == "config" }
+        func choose(_ segment: Int) { compare.choice.selectedSegment = segment; _ = compare.choice.target?.perform(compare.choice.action, with: nil) }
+        choose(1)
+        #expect(compare.shown.count == 1 && chosen == ["config/a.toml"])
+        choose(2)
+        #expect(compare.shown.count == 2 && chosen.isEmpty && !compare.toRight.isEnabled)
+        choose(0)
+        compare.table.selectRowIndexes([1], byExtendingSelection: false)
+
+        // A change elsewhere moves the entry up, and the panes stay where the user is.
+        left.onOpenFolder?(root.appending(path: "Quelle"))
+        try await wait { left.root.url.lastPathComponent == "Quelle" }
+        try FileManager.default.removeItem(at: root.appending(path: "Alt/aaa.txt"))
+        NotificationCenter.default.post(name: FileChanges.didFinish, object: nil)
+        try await wait { compare.shown.count == 2 && !compare.isRunning }
+        #expect(chosen == ["config/a.toml"] && left.root.url.lastPathComponent == "Quelle")
+
+        // The panes show other folders, and still the same two can be compared again.
+        #expect(!compare.renew.isHidden && compare.again.title == Cove.text("Compare"))
+        try write("Neu/config/neu.toml", "x")
+        compare.renew.performClick(nil)
+        #expect(compare.renew.isHidden && compare.isRunning)
+        try await wait { compare.shown.count == 3 && !compare.isRunning }
+        #expect(compare.result?.left.lastPathComponent == "Alt" && chosen == ["config/a.toml"])
+
+        // What changes during a comparison brings another one.
+        var results = 0
+        let before = compare.onResult
+        compare.onResult = { results += 1; before?($0) }
+        compare.renew.performClick(nil)
+        NotificationCenter.default.post(name: FileChanges.didFinish, object: nil)
+        try await wait { results == 2 && !compare.isRunning }
+
+        // Cancelling ends it for all folders, skipping only for that file.
+        let jar = root.appending(path: "Neu/mods/neu.jar")
+        var asked = 0, reply = NSApplication.ModalResponse.cancel
+        FileChanges.shared.answer = { _ in asked += 1; return reply }
+        func copyBoth() {
+            compare.table.selectRowIndexes(IndexSet(compare.shown.indices.filter { ["config/a.toml", "mods/neu.jar"].contains(compare.shown[$0].path) }), byExtendingSelection: false)
+            compare.toRight.performClick(nil)
+        }
+        copyBoth()
+        try await wait { asked == 1 }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!FileManager.default.fileExists(atPath: jar.path))
+        reply = .alertThirdButtonReturn
+        copyBoth()
+        try await wait { asked == 2 && compare.shown.map(\.path) == ["config/a.toml", "config/neu.toml"] && !compare.isRunning }
+        #expect((try? String(contentsOf: jar, encoding: .utf8)) == "neu" && (try? String(contentsOf: root.appending(path: "Neu/config/a.toml"), encoding: .utf8)) == "a = 2")
+    }
+
+    /// Left stays left, whichever pane was clicked.
+    @Test func comparesFromEitherPane() async throws {
+        defer { cleanUp() }
+        try write("Alt/a.txt", "x"); try write("Neu/b.txt", "x")
+        controller.panes[0].list.mode = .list
+        for clicked in [1, 0] {
+            controller.go(to: root)
+            if controller.panes.count < 2 { controller.toggleTwoPanes(nil) }
+            let lists = controller.panes.map(\.list)
+            for (list, name) in zip(lists, ["Alt", "Neu"]) {
+                list.onOpenFolder?(root)
+                try await wait { list.root.url.standardizedFileURL.path == root.standardizedFileURL.path && list.allItems.count == 5 }
+                list.reveal([root.appending(path: name)])
+                try await wait { list.selectedItems.map(\.name) == [name] }
+            }
+            lists[clicked].perform(NSSelectorFromString("compareSelection:"), with: nil)
+            try await wait { lists[0].root.url.lastPathComponent == "Alt" && lists[1].root.url.lastPathComponent == "Neu" }
+        }
+    }
+
+    /// Nothing to see in the lines, and still not the same.
+    @Test func tellsWhatNoLineShows() async throws {
+        defer { cleanUp(); for window in CompareWindows.shared.open { window.close() } }
+        try write("Alt/a.txt", "eins\r\nzwei\r\n"); try write("Neu/a.txt", "eins\nzwei\n")
+        let right = root.appending(path: "Neu/a.txt")
+        await CompareWindows.shared.show(root.appending(path: "Alt/a.txt"), right, beside: nil)
+        let window = try #require(CompareWindows.shared.open.first)
+        #expect(window.lines.changes.isEmpty && window.window?.subtitle == Cove.text("Only line endings or encoding are different."))
+        try write("Neu/a.txt", "eins\r\nzwei\r\n", days: 1)
+        window.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+        try await wait { window.window?.subtitle == Cove.text("The files are the same.") }
+    }
+
     @Test func comparesTwoFiles() async throws {
         defer { cleanUp(); for window in CompareWindows.shared.open { window.close() }; for editor in TextEditors.shared.open { editor.close() } }
         let lines = (1...60).map { "wert\($0) = \($0)" }

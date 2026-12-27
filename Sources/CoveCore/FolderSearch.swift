@@ -9,9 +9,9 @@ public enum FolderSearch {
     }
 
     /// Hands over results in small groups. Stops at the limit, or when cancelled. Apps are not searched inside.
-    /// With "inside", files also count if the words are written in them.
+    /// With "inside", files also count if the words are written in them. "mayRead" leaves some out of that.
     public static func find(
-        in folder: URL, isDeep: Bool = true, includeHidden: Bool, limit: Int = 2000, rules: SearchRules = SearchRules(), inside: TextSearch? = nil, cancellation: FileOperations.Cancellation,
+        in folder: URL, isDeep: Bool = true, includeHidden: Bool, limit: Int = 2000, rules: SearchRules = SearchRules(), inside: TextSearch? = nil, mayRead: @Sendable (URL) -> Bool = { _ in true }, cancellation: FileOperations.Cancellation,
         matches: @Sendable (String, URL) -> Bool, found: @Sendable ([Found]) -> Void
     ) {
         var options: FileManager.DirectoryEnumerationOptions = [.skipsPackageDescendants]
@@ -33,7 +33,7 @@ public enum FolderSearch {
                 let urls = batch.map(\.url)
                 read.withUnsafeMutableBufferPointer { places in
                     nonisolated(unsafe) let places = places
-                    DispatchQueue.concurrentPerform(iterations: urls.count) { if !cancellation.isCancelled { places[$0] = inside.hits(in: urls[$0]) } }
+                    DispatchQueue.concurrentPerform(iterations: urls.count) { if !cancellation.isCancelled, mayRead(urls[$0]) { places[$0] = inside.hits(in: urls[$0]) } }
                 }
             }
             var result: [Found] = []
@@ -48,7 +48,7 @@ public enum FolderSearch {
             // Listing a folder that is only in the cloud would download its contents.
             if url.hasDirectoryPath, FolderSize.isOnlyInCloud(url) { walk.skipDescendants() }
             let isNamed = matches(url.lastPathComponent.replacing(":", with: "/"), url)
-            if isNamed || inside != nil && !url.hasDirectoryPath { batch.append((url, isNamed)) }
+            if isNamed || inside != nil && !url.hasDirectoryPath && mayRead(url) { batch.append((url, isNamed)) }
             if batch.count >= 100 || (!batch.isEmpty && last.duration(to: .now) > .milliseconds(200)) { flush() }
         }
         if !cancellation.isCancelled { flush() }

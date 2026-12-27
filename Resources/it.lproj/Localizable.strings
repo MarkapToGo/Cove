@@ -333,11 +333,13 @@
 "Now" = "Attuale";
 "Number" = "Numero";
 "Off" = "Disattivato";
+"On a cloud drive, the files are downloaded for this." = "Su un’unità cloud, i file vengono scaricati per farlo.";
 "On or Off" = "Sì o no";
 "Only Differences" = "Solo differenze";
 "Only Left" = "Solo a sinistra";
 "Only Right" = "Solo a destra";
 "Only if you already used one in rclone" = "Solo se ne usavi già una in rclone";
+"Only line endings or encoding are different." = "Sono diversi solo i fine riga o la codifica.";
 "Only on the left" = "Solo a sinistra";
 "Only on the right" = "Solo a destra";
 "Only texts can be compared line by line." = "Solo i testi si possono confrontare riga per riga.";

@@ -333,11 +333,13 @@
 "Now" = "当前";
 "Number" = "数字";
 "Off" = "关闭";
+"On a cloud drive, the files are downloaded for this." = "在云端硬盘上，为此会下载文件。";
 "On or Off" = "开或关";
 "Only Differences" = "仅显示差异";
 "Only Left" = "仅左侧";
 "Only Right" = "仅右侧";
 "Only if you already used one in rclone" = "仅当你已在 rclone 中使用过时填写";
+"Only line endings or encoding are different." = "只有换行符或编码不同。";
 "Only on the left" = "仅在左侧";
 "Only on the right" = "仅在右侧";
 "Only texts can be compared line by line." = "只有文本可以逐行比较。";

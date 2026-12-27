@@ -117,6 +117,85 @@ extension AppTests.PasteTests {
         #expect(search.usualName == "“a.txt”, " + Cove.text("Text and Code"))
     }
 
+    /// A kept search has its own say about the subfolders, but only while it is there.
+    @Test func aKeptSearchLeavesTheScopeAlone() async throws {
+        defer { cleanUp() }
+        list.mode = .list
+        controller.go(to: root)
+        try await wait { list.allItems.count == 3 }
+        var search = SavedSearch(id: "eins", name: "Tief", folder: root.path, words: "a", isDeep: true, isInside: false, rules: .init())
+        controller.look(for: search)
+        #expect(list.searchesSubfolders && list.scope.selectedSegment == 1)
+        controller.look(for: search)
+        list.searchBar.close.performClick(nil)
+        #expect(!list.searchesSubfolders && list.scope.selectedSegment == 0 && !list.isFiltering)
+        controller.look(for: search)
+        controller.go(to: root.appending(path: "Ziel"))
+        #expect(!list.searchesSubfolders)
+        // The other way round, and with a choice of the user in between.
+        list.searchesSubfolders = true
+        search.isDeep = false
+        controller.look(for: search)
+        #expect(!list.searchesSubfolders)
+        list.endSearch()
+        #expect(list.searchesSubfolders)
+        controller.look(for: search)
+        list.scope.selectedSegment = 0
+        _ = list.scope.target?.perform(list.scope.action, with: nil)
+        list.endSearch()
+        #expect(!list.searchesSubfolders)
+    }
+
+    /// On a cloud drive files are only read when asked, and a kept search brings its drive back.
+    @Test(.enabled(if: Rclone.find() != nil && ProcessInfo.processInfo.environment["COVE_DRIVES"] != nil)) func searchesOnACloudDrive() async throws {
+        let place = FileManager.default.temporaryDirectory.appending(path: "CoveSearch-\(UUID().uuidString)", directoryHint: .isDirectory), cloud = place.appending(path: "cloud", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: cloud.appending(path: "tief"), withIntermediateDirectories: true)
+        try Data("das wort".utf8).write(to: cloud.appending(path: "tief/innen.txt")); try Data("x".utf8).write(to: cloud.appending(path: "wort.txt"))
+        let config = place.appending(path: "rclone.conf")
+        try Data("[Suche]\ntype = alias\nremote = \(cloud.path)\n".utf8).write(to: config)
+        let rclone = Rclone(tool: try #require(Rclone.find()), config: config, drives: CloudDrives.place, cache: place.appending(path: "cache"))
+        CloudDrives.tested = rclone
+        UserDefaults.standard.set(true, forKey: Settings.searchesInside)
+        list.adoptSearch()
+        let drive = CloudDrives.place.appending(path: "Suche", directoryHint: .isDirectory)
+        defer {
+            CloudDrives.tested = nil
+            UserDefaults.standard.removeObject(forKey: Settings.searchesInside)
+            try? rclone.disconnect("Suche")
+            if !rclone.isConnected("Suche") {
+                chmod(drive.path, 0o700)
+                try? FileManager.default.removeItem(at: CloudDrives.place)
+                try? FileManager.default.removeItem(at: place)
+            }
+            cleanUp()
+        }
+        list.mode = .list
+        controller.go(to: root)
+        try await wait { list.allItems.count == 3 }
+        #expect(list.searchesInside)
+
+        // The drive is not connected yet.
+        #expect(CloudDrives.missingDrive(for: drive) == "Suche")
+        controller.look(for: SavedSearch(id: "eins", name: "Wort", folder: drive.path, words: "wort", isDeep: true, isInside: false, rules: .init()))
+        for _ in 0..<1000 where list.filter.isEmpty || list.shownRoot.isEmpty || list.isSearching { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(rclone.isConnected("Suche"))
+        #expect(list.shownRoot.map(\.url.lastPathComponent) == ["wort.txt"])
+
+        // Off there, although it is on everywhere else, until someone asks for it. That is not kept.
+        list.endSearch()
+        #expect(!list.searchesInside && list.searchBar.inside.state == .off && list.searchBar.inside.toolTip?.contains("\n") == true)
+        list.filter = "wort"
+        list.searchesSubfolders = true
+        try await wait { !list.isSearching && list.shownRoot.count == 1 }
+        list.searchBar.inside.performClick(nil)
+        try await wait { !list.isSearching && list.shownRoot.count == 2 }
+        list.searchBar.inside.performClick(nil)
+        #expect(UserDefaults.standard.bool(forKey: Settings.searchesInside))
+        controller.go(to: root)
+        #expect(list.searchesInside && list.searchBar.inside.toolTip?.contains("\n") == false)
+        try await wait { list.allItems.count == 3 }
+    }
+
     /// In a narrow pane the choices take several rows.
     @Test func theSearchBarFitsIntoTwoPanes() async throws {
         defer { cleanUp() }

@@ -4,7 +4,7 @@ import Foundation
 public struct FolderCompare: Sendable {
     public enum State: Sendable, CaseIterable {
         case onlyLeft, onlyRight, different
-        /// At least one of them is only in the cloud. Their sizes are the same.
+        /// At least one of them is only in the cloud. Files have the same size then.
         case unread
     }
     public struct Side: Equatable, Sendable { public let size: Int64, modified: Date }
@@ -23,8 +23,10 @@ public struct FolderCompare: Sendable {
 
     private struct Known { let name: String; var info = stat(); var mode: mode_t { info.st_mode & S_IFMT } }
 
-    /// Nil if cancelled. "progress" tells how many files were looked at.
-    public init?(_ left: URL, _ right: URL, includeHidden: Bool, cancellation: FileOperations.Cancellation, progress: (Int) -> Void = { _ in }) {
+    /// Nil if cancelled. "progress" tells how many files were looked at, "isAway" what is only in the cloud.
+    public init?(
+        _ left: URL, _ right: URL, includeHidden: Bool, cancellation: FileOperations.Cancellation, isAway: (stat) -> Bool = { $0.st_flags & UInt32(SF_DATALESS) != 0 }, progress: (Int) -> Void = { _ in }
+    ) {
         self.left = left
         self.right = right
         var pairs: [(path: String, left: Side, right: Side, size: Int64)] = [], open = [""]
@@ -37,14 +39,18 @@ public struct FolderCompare: Sendable {
                 case (let one?, nil): entries.append(Entry(path: path, isFolder: one.mode == S_IFDIR, state: .onlyLeft, left: Self.side(one), right: nil))
                 case (nil, let two?): entries.append(Entry(path: path, isFolder: two.mode == S_IFDIR, state: .onlyRight, left: nil, right: Self.side(two)))
                 case (let one?, let two?):
-                    if one.mode == S_IFDIR, two.mode == S_IFDIR { open.append(path); continue }
+                    if one.mode == S_IFDIR, two.mode == S_IFDIR {
+                        // Listing a folder that is only in the cloud would download its contents.
+                        if isAway(one.info) || isAway(two.info) { entries.append(Entry(path: path, isFolder: true, state: .unread, left: Self.side(one), right: Self.side(two))) } else { open.append(path) }
+                        continue
+                    }
                     let state: State?
                     if one.mode != two.mode { state = .different }
                     else if one.mode == S_IFLNK { state = Self.goal(left, folder, one.name) == Self.goal(right, folder, two.name) ? nil : .different }
                     else if one.mode != S_IFREG || one.info.st_dev == two.info.st_dev && one.info.st_ino == two.info.st_ino { state = nil }
                     else if one.info.st_size != two.info.st_size { state = .different }
                     else if one.info.st_size == 0 { state = nil }
-                    else if (one.info.st_flags | two.info.st_flags) & UInt32(SF_DATALESS) != 0 { state = .unread }
+                    else if isAway(one.info) || isAway(two.info) { state = .unread }
                     else { pairs.append((path, Self.side(one), Self.side(two), one.info.st_size)); continue }
                     if let state { entries.append(Entry(path: path, isFolder: false, state: state, left: Self.side(one), right: Self.side(two))) } else { same += 1 }
                 case (nil, nil): break

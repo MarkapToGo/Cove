@@ -25,6 +25,12 @@ final class SearchBar: NSView {
     /// Without something to search for there is nothing to keep.
     var canSave = false { didSet { save.isEnabled = canSave } }
 
+    /// Reading files there takes a download.
+    var isOnDrive = false { didSet { explainInside() } }
+    private func explainInside() {
+        inside.toolTip = text("Also finds files with these words written in them") + (isOnDrive ? "\n" + text("On a cloud drive, the files are downloaded for this.") : "")
+    }
+
     override var isFlipped: Bool { true }
 
     init() {
@@ -33,7 +39,6 @@ final class SearchBar: NSView {
         scope.setLabel(text("This Folder"), forSegment: 0)
         scope.setLabel(text("Subfolders Too"), forSegment: 1)
         scope.selectedSegment = 0
-        inside.toolTip = text("Also finds files with these words written in them")
         for (button, titles) in [
             (kind, [text("Any Kind")] + SearchRules.Kind.allCases.map(\.title)),
             (age, [text("Any Date")] + SearchRules.Age.allCases.map(\.title)),
@@ -46,6 +51,7 @@ final class SearchBar: NSView {
         kind.setAccessibilityLabel(text("Kind"))
         age.setAccessibilityLabel(text("Date Modified"))
         size.setAccessibilityLabel(text("Size"))
+        explainInside()
         save.title = text("Save…")
         save.bezelStyle = .push
         save.toolTip = text("Keeps this search in the sidebar")

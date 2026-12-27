@@ -191,14 +191,17 @@ final class FileChanges {
     }
 
     /// Copies or moves items into a folder, after asking about every name that is already taken.
-    func transfer(_ urls: [URL], to folder: URL, move: Bool, window: NSWindow?) async -> [URL] {
+    func transfer(_ urls: [URL], to folder: URL, move: Bool, window: NSWindow?) async -> [URL] { await carry(urls, to: folder, move: move, window: window)?.results ?? [] }
+
+    /// Nil if the user cancelled at the question. Skipping everything is an outcome too, only without results.
+    func carry(_ urls: [URL], to folder: URL, move: Bool, window: NSWindow?) async -> FileOperations.Outcome? {
         let conflicts = await Background.run { FileOperations.conflicts(urls, in: folder) }
-        guard let choices = await ask(about: conflicts, in: folder, window) else { return [] }
+        guard let choices = await ask(about: conflicts, in: folder, window) else { return nil }
         let files = files, word = text("copy")
         let isSlow = await Background.run { FileOperations.takesTime(urls, to: folder, move: move) }
         return await change(text(move ? "Move" : "Copy"), count: urls.count, window, inLine: isSlow) { stop, progress in
             files.transfer(urls, to: folder, move: move, choices: choices, copyWord: word, cancellation: stop, progress: progress)
-        }.results
+        }
     }
 
     // MARK: Archives, tags and permissions

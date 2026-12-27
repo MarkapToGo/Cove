@@ -42,11 +42,13 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
     private(set) var result: FolderCompare?
     private(set) var shown: [Entry] = []
     var isRunning: Bool { stopper != nil }
-    let summary = NSTextField(labelWithString: ""), again = NSButton(), toRight = NSButton(), toLeft = NSButton(), choice = NSSegmentedControl(), hint = NSTextField(wrappingLabelWithString: "")
+    let summary = NSTextField(labelWithString: ""), again = NSButton(), renew = NSButton(), toRight = NSButton(), toLeft = NSButton(), choice = NSSegmentedControl(), hint = NSTextField(wrappingLabelWithString: "")
     private(set) var table = NSTableView()
     private var scroll = NSScrollView()
     private let spinner = NSProgressIndicator()
     private var sides: (left: URL, right: URL)?, stopper: FileOperations.Cancellation?, took: Duration = .zero
+    /// Something changed while the folders were being compared, perhaps where the comparison had been already.
+    private var isStale = false
     var includesHidden = false
 
     private let sizes: ByteCountFormatter = { let new = ByteCountFormatter(); new.countStyle = .file; return new }()
@@ -79,6 +81,11 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
             button.target = self
             button.action = action
         }
+        renew.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: text("Compare Again"))
+        renew.bezelStyle = .push
+        renew.controlSize = .small
+        renew.target = self
+        renew.action = #selector(renewPressed(_:))
         summary.lineBreakMode = .byTruncatingTail
         summary.setContentCompressionResistancePriority(.init(1), for: .horizontal)
         summary.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -88,7 +95,7 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
         spinner.style = .spinning
         spinner.controlSize = .small
         spinner.isDisplayedWhenStopped = false
-        let top = NSStackView(views: [choice, spinner, summary, toLeft, toRight, again])
+        let top = NSStackView(views: [choice, spinner, summary, toLeft, toRight, renew, again])
         top.spacing = 8
         for part in [top, scroll, hint] as [NSView] { part.translatesAutoresizingMaskIntoConstraints = false; addSubview(part) }
         NSLayoutConstraint.activate([
@@ -124,17 +131,19 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
         stopper?.cancel()
         let stop = FileOperations.Cancellation(), hidden = includesHidden, begin = ContinuousClock.now
         stopper = stop
+        isStale = false
         if result?.left != left || result?.right != right { take(nil) }
         update()
         let (counts, more) = AsyncStream.makeStream(of: Int.self, bufferingPolicy: .bufferingNewest(1))
         Task { for await count in counts where stopper === stop { summary.stringValue = text("Comparing … %@ files", count.formatted()) } }
         Task {
-            let new = await Background.run { FolderCompare(left, right, includeHidden: hidden, cancellation: stop) { more.yield($0) } }
+            let new = await Background.run { FolderCompare(left, right, includeHidden: hidden, cancellation: stop, progress: { more.yield($0) }) }
             more.finish()
             guard stopper === stop else { return }
             stopper = nil
             took = begin.duration(to: .now)
             take(new)
+            if isStale { filesChanged() }
         }
     }
 
@@ -146,18 +155,19 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
     }
 
     private func take(_ new: FolderCompare?) {
-        let chosen = Set(selected.map(\.path))
         result = new
         fill()
-        table.selectRowIndexes(IndexSet(shown.indices.filter { chosen.contains(shown[$0].path) }), byExtendingSelection: false)
         onResult?(new)
     }
 
+    /// The same entries stay chosen, also in other rows. Nobody clicked them, so the panes stay where they are.
     private func fill() {
+        let chosen = Set(selected.map(\.path))
         let state: FolderCompare.State? = [nil, .different, .onlyLeft, .onlyRight][max(0, choice.selectedSegment)]
         shown = (result?.entries ?? []).filter { state == nil || $0.state == state }
         isFilling = true
         table.reloadData()
+        table.selectRowIndexes(IndexSet(shown.indices.filter { chosen.contains(shown[$0].path) }), byExtendingSelection: false)
         isFilling = false
         update()
     }
@@ -165,7 +175,8 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
 
     /// Small folders are looked at again by themselves, large ones when the user wants it.
     @objc private func filesChanged() {
-        guard let result, !isRunning, took < .seconds(3), !isHiddenOrHasHiddenAncestor else { return }
+        guard !isRunning else { isStale = true; return }
+        guard let result, took < .seconds(3), !isHiddenOrHasHiddenAncestor else { return }
         run(result.left, result.right)
     }
 
@@ -173,6 +184,9 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
         let isNew = result.map { result in sides.map { $0.left != result.left || $0.right != result.right } ?? true } ?? true
         again.title = isRunning ? text("Stop") : sides == nil ? text("Two Panes") : isNew ? text("Compare") : text("Compare Again")
         again.isEnabled = isRunning || sides == nil || !isSame
+        // The panes went on to other folders, for example to those of an entry. The list can still be looked at again.
+        renew.isHidden = result == nil || !isNew || isRunning
+        renew.toolTip = result.map { text("Compare Again") + "\n" + places($0) }
         if isRunning { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
         choice.isHidden = result == nil
         scroll.isHidden = result == nil
@@ -184,13 +198,15 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
             if result.count(.unread) > 0 { parts.append(text("%@ not downloaded", result.count(.unread).formatted())) }
             if result.refused > 0 { parts.append(text("%@ could not be read", result.refused.formatted())) }
             if !isRunning { summary.stringValue = parts.joined(separator: ", ") }
-            summary.toolTip = "\((result.left.path as NSString).abbreviatingWithTildeInPath)  ↔  \((result.right.path as NSString).abbreviatingWithTildeInPath)\n" + parts.joined(separator: ", ")
+            summary.toolTip = places(result) + "\n" + parts.joined(separator: ", ")
             hint.stringValue = !shown.isEmpty ? "" : result.entries.isEmpty ? result.refused == 0 ? text("Both folders have the same contents.") : text("Not everything could be read.") : text("Nothing here fits")
         } else {
             if !isRunning { summary.stringValue = "" }
             hint.stringValue = isRunning ? "" : sides == nil ? text("With two panes, Cove compares the folders in them.") : isSame ? text("Both panes show the same folder. Open the other one in one of them.") : text("“Compare” shows what is new, missing or different.")
         }
     }
+
+    private func places(_ result: FolderCompare) -> String { "\((result.left.path as NSString).abbreviatingWithTildeInPath)  ↔  \((result.right.path as NSString).abbreviatingWithTildeInPath)" }
 
     // MARK: Table
 
@@ -233,6 +249,7 @@ final class ComparePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NS
     @objc private func againPressed(_ sender: Any?) {
         if isRunning { stopper?.cancel(); stopper = nil; update() } else if sides == nil { onSplit?() } else { start() }
     }
+    @objc private func renewPressed(_ sender: Any?) { if let result { run(result.left, result.right) } }
     @objc private func copyRight(_ sender: Any?) { onCopy?(selected.filter { $0.left != nil }, true) }
     @objc private func copyLeft(_ sender: Any?) { onCopy?(selected.filter { $0.right != nil }, false) }
     @objc private func openClicked(_ sender: Any?) { selected.first.map(open) }

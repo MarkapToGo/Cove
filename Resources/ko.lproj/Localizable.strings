@@ -333,11 +333,13 @@
 "Now" = "현재";
 "Number" = "숫자";
 "Off" = "끔";
+"On a cloud drive, the files are downloaded for this." = "클라우드 드라이브에서는 이를 위해 파일을 다운로드합니다.";
 "On or Off" = "켬 또는 끔";
 "Only Differences" = "차이만";
 "Only Left" = "왼쪽에만";
 "Only Right" = "오른쪽에만";
 "Only if you already used one in rclone" = "rclone에서 이미 사용한 경우에만";
+"Only line endings or encoding are different." = "줄 끝 또는 인코딩만 다릅니다.";
 "Only on the left" = "왼쪽에만 있음";
 "Only on the right" = "오른쪽에만 있음";
 "Only texts can be compared line by line." = "텍스트만 한 줄씩 비교할 수 있습니다.";

@@ -333,11 +333,13 @@
 "Now" = "現在";
 "Number" = "数値";
 "Off" = "オフ";
+"On a cloud drive, the files are downloaded for this." = "クラウドドライブでは、このためにファイルがダウンロードされます。";
 "On or Off" = "オン／オフ";
 "Only Differences" = "違いのみ";
 "Only Left" = "左のみ";
 "Only Right" = "右のみ";
 "Only if you already used one in rclone" = "rcloneですでに使っている場合のみ";
+"Only line endings or encoding are different." = "改行コードまたは文字コードだけが異なります。";
 "Only on the left" = "左にのみあります";
 "Only on the right" = "右にのみあります";
 "Only texts can be compared line by line." = "1行ずつ比較できるのはテキストだけです。";

@@ -333,11 +333,13 @@
 "Now" = "Сейчас";
 "Number" = "Число";
 "Off" = "Выкл.";
+"On a cloud drive, the files are downloaded for this." = "На облачном диске файлы для этого загружаются.";
 "On or Off" = "Вкл. или выкл.";
 "Only Differences" = "Только различия";
 "Only Left" = "Только слева";
 "Only Right" = "Только справа";
 "Only if you already used one in rclone" = "Только если вы уже использовали его в rclone";
+"Only line endings or encoding are different." = "Отличаются только концы строк или кодировка.";
 "Only on the left" = "Только слева";
 "Only on the right" = "Только справа";
 "Only texts can be compared line by line." = "Построчно можно сравнивать только тексты.";

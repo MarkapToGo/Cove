@@ -246,10 +246,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         list.onSendAcross = { [weak self, weak pane] in if let pane { self?.send($0, from: pane, moving: $1) } }
         list.header.onAction = { [weak self, weak pane] in if let pane { self?.perform($0, in: pane) } }
         list.onSort = { [weak self, weak pane] in if let pane { self?.rememberView(pane) } }
-        list.onCompare = { [weak self, weak pane] in if let pane { self?.compare($0, $1, from: pane) } }
+        list.onCompare = { [weak self] in self?.compare($0, $1) }
         list.comparePartner = { [weak self, weak pane] in
-            guard let items = self?.panes.first(where: { $0 !== pane })?.list.selectedItems, items.count == 1 else { return nil }
-            return items[0]
+            guard let panes = self?.panes, let other = panes.firstIndex(where: { $0 !== pane }), case let items = panes[other].list.selectedItems, items.count == 1 else { return nil }
+            return (items[0], other == 0)
         }
         list.onSearchChanged = { [weak self, weak pane] in if pane === self?.active { self?.markSearch() } }
         list.searchBar.onSave = { [weak self, weak pane] in if let pane { self?.keepSearch(of: pane) } }
@@ -506,7 +506,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     /// Two chosen files, or two folders. Folders get a pane each.
-    private func compare(_ left: URL, _ right: URL, from pane: Pane) {
+    private func compare(_ left: URL, _ right: URL) {
         Task {
             let folders = await Background.run { [left, right].compactMap { DirectoryReader.folderTarget(of: $0) } }
             guard folders.count == 2 else { return await CompareWindows.shared.show(left, right, beside: window) }
@@ -539,7 +539,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
             for (parent, group) in groups.sorted(by: { $0.key < $1.key }) {
                 let goal = parent.isEmpty ? to : to.appending(path: parent, directoryHint: .isDirectory)
                 // Asks about files that are there already, as always.
-                if await FileChanges.shared.transfer(group.map { from.appending(path: $0.path) }, to: goal, move: false, window: window).isEmpty { break }
+                // Skipping some goes on with the next folder, stopping ends it all.
+                guard let outcome = await FileChanges.shared.carry(group.map { from.appending(path: $0.path) }, to: goal, move: false, window: window), !outcome.wasCancelled else { break }
             }
         }
     }
@@ -749,6 +750,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     /// Goes to the folder of a kept search and searches there again.
     func look(for search: SavedSearch) {
+        // A cloud drive is connected first, as when going back to it.
+        if let name = CloudDrives.missingDrive(for: URL(filePath: search.folder, directoryHint: .isDirectory)) {
+            let before = history.current
+            Task {
+                let isThere = await CloudDrives.shared.connect(name, window: window) != nil
+                guard history.current == before else { return }
+                if isThere { lookNow(for: search) } else { sidebar.markCurrent(before) }
+            }
+        } else { lookNow(for: search) }
+    }
+
+    private func lookNow(for search: SavedSearch) {
         var isFolder: ObjCBool = false
         guard FileManager.default.fileExists(atPath: search.folder, isDirectory: &isFolder), isFolder.boolValue else {
             sidebar.markCurrent(history.current)
