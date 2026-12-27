@@ -7,8 +7,9 @@ final class TextEditors {
     private(set) var open: [TextEditorController] = []
 
     /// Whether a double-click opens this file here. Blocking.
-    nonisolated static func wants(_ url: URL, text: Bool, markdown: Bool) -> Bool {
-        TextFile.isMarkdown(url) ? markdown && TextFile.isText(url) : text && TextFile.opensAsText(url)
+    nonisolated static func wants(_ url: URL, text: Bool, markdown: Bool, tables: Bool) -> Bool {
+        if TableText.isTable(url) { return tables && TextFile.isText(url) }
+        return TextFile.isMarkdown(url) ? markdown && TextFile.isText(url) : text && TextFile.opensAsText(url)
     }
 
     /// Shows a file, or brings its window back. False if it cannot be shown as text.
@@ -30,15 +31,19 @@ final class TextEditors {
         return true
     }
 
+    /// A cell still being edited is a change too.
+    func finishTyping() { for editor in open { editor.sheet?.endEditing() } }
+
     /// Asks about unsaved changes, one window after the other. False if the user wants to stay.
     func closeAll() async -> Bool {
+        finishTyping()
         for editor in open where await !editor.mayClose() { return false }
         return true
     }
 }
 
-/// One text file in a window: edited as it is, and Markdown also formatted.
-final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextViewDelegate, NSToolbarDelegate {
+/// One text file in a window: edited as it is, Markdown also formatted, and CSV also as a table.
+final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextViewDelegate, NSToolbarDelegate, NSSearchFieldDelegate {
     enum Mode: Int, CaseIterable {
         case read, edit, both
         var title: String {
@@ -48,22 +53,28 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
             case .both: text("Side by Side")
             }
         }
-        var symbol: String {
+        func symbol(isTable: Bool) -> String {
             switch self {
-            case .read: "book"
+            case .read: isTable ? "tablecells" : "book"
             case .edit: "pencil"
             case .both: "rectangle.split.2x1"
             }
         }
     }
 
-    private static let sizeKey = "EditorTextSize", modeItem = NSToolbarItem.Identifier("mode")
+    private static let sizeKey = "EditorTextSize", modeItem = NSToolbarItem.Identifier("mode"), searchItem = NSToolbarItem.Identifier("search")
     private(set) var url: URL
     private var file: TextFile
     private var stamp: TextFile.Stamp?
     /// Finds the file again after it was renamed or moved.
     private var bookmark: Data?
     let isMarkdown: Bool
+    /// The table of a CSV file. It stands where Markdown is read.
+    let sheet: TableSide?
+    /// Whether the table shows the text as it is now.
+    private var isSheetCurrent = false, isSheetChanging = false
+    private var readSide: NSView { sheet?.scroll ?? readerScroll }
+    private weak var searchField: NSSearchToolbarItem?
     let editor: NSTextView, reader: NSTextView
     private let split = NSSplitView()
     private let editorScroll: NSScrollView, readerScroll: NSScrollView
@@ -85,10 +96,11 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         self.stamp = stamp
         bookmark = try? url.bookmarkData()
         isMarkdown = TextFile.isMarkdown(url)
-        mode = !isMarkdown || file.text.isEmpty ? .edit : .read
+        sheet = TableText.isTable(url) ? TableSide() : nil
+        mode = !isMarkdown && sheet == nil || file.text.isEmpty ? .edit : .read
         (editorScroll, editor) = Self.textView()
         (readerScroll, reader) = Self.textView()
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: isMarkdown ? 820 : 720, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: sheet != nil ? 940 : isMarkdown ? 820 : 720, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 380, height: 240)
         window.tabbingIdentifier = "text"
@@ -113,20 +125,25 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         split.isVertical = true
         split.dividerStyle = .thin
         split.addArrangedSubview(editorScroll)
-        split.addArrangedSubview(readerScroll)
+        split.addArrangedSubview(readSide)
+        sheet?.onChange = { [weak self] in self?.change($0) }
+        sheet?.view.history = history
+        sheet?.onShow = { [weak self] in self?.showName() }
         window.contentView = split
-        if isMarkdown {
-            let toolbar = NSToolbar(identifier: "markdown")
+        if isMarkdown || sheet != nil {
+            let toolbar = NSToolbar(identifier: isMarkdown ? "markdown" : "table")
             toolbar.delegate = self
             toolbar.displayMode = .iconOnly
             window.toolbar = toolbar
             window.toolbarStyle = .unified
+        }
+        if isMarkdown {
             editorScroll.contentView.postsBoundsChangedNotifications = true
             NotificationCenter.default.addObserver(self, selector: #selector(editorScrolled), name: NSView.boundsDidChangeNotification, object: editorScroll.contentView)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(lookForChanges), name: NSWindow.didBecomeKeyNotification, object: window)
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
-            NotificationCenter.default.addObserver(self, selector: #selector(showChanges), name: name, object: editor.undoManager)
+            NotificationCenter.default.addObserver(self, selector: #selector(historyMoved), name: name, object: history)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(adoptSettings), name: .settingsChanged, object: nil)
         editor.textColor = .labelColor
@@ -152,25 +169,40 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         window?.title = FileManager.default.displayName(atPath: url.path)
         window?.subtitle = FileManager.default.displayName(atPath: url.deletingLastPathComponent().path)
         window?.representedURL = url
+        guard let sheet, mode != .edit, sheet.table.count > 0 else { return }
+        let all = sheet.allRows, shown = sheet.rows.count, columns = sheet.table.width
+        let rows = shown < all ? text("%@ of %@ rows", shown.formatted(), all.formatted()) : all == 1 ? text("1 row") : text("%@ rows", all.formatted())
+        let wide = columns > sheet.columns ? text("the first %@ of %@ columns", sheet.columns.formatted(), columns.formatted()) : columns == 1 ? text("1 column") : text("%@ columns", columns.formatted())
+        window?.subtitle = rows + ", " + wide
     }
 
     // MARK: Reading and editing
 
     private func showMode() {
+        sheet?.endEditing()
         editorScroll.isHidden = mode == .read
-        readerScroll.isHidden = mode == .edit
+        readSide.isHidden = mode == .edit
         split.adjustSubviews()
         if mode == .both { split.setPosition(split.bounds.width / 2, ofDividerAt: 0) }
         modeSwitch?.selectedSegment = mode.rawValue
-        window?.makeFirstResponder(mode == .read ? reader : editor)
+        window?.makeFirstResponder(mode == .read ? sheet?.view ?? reader : editor)
+        showName()
         if mode != .edit { render() }
     }
 
     private func render(after delay: Duration = .zero) {
         rendering?.cancel()
+        isSheetCurrent = false
         rendering = Task {
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled else { return }
+            if let sheet {
+                let source = editor.string, table = await Background.run { TableText(source) }
+                guard !Task.isCancelled, !isSheetCurrent else { return }
+                isSheetCurrent = true
+                sheet.show(table)
+                return
+            }
             let source = editor.string, parsed = await Background.run { MarkdownText.parse(source) }
             guard !Task.isCancelled else { return }
             let top = readerScroll.contentView.bounds.origin
@@ -178,6 +210,24 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
             readerScroll.contentView.scroll(to: top)
             readerScroll.reflectScrolledClipView(readerScroll.contentView)
         }
+    }
+
+    /// Puts a change of the table into the text, where it can be undone like typing.
+    private func change(_ make: (TableText) -> TableText.Change?) -> TableText? {
+        guard let sheet else { return nil }
+        let separator = sheet.table.separator
+        let now = isSheetCurrent ? sheet.table : TableText(editor.string, separator: separator)
+        guard let change = make(now), NSMaxRange(change.range) <= (editor.string as NSString).length,
+              editor.shouldChangeText(in: change.range, replacementString: change.text) else { return nil }
+        editor.breakUndoCoalescing()
+        isSheetChanging = true
+        editor.textStorage?.replaceCharacters(in: change.range, with: NSAttributedString(string: change.text, attributes: editor.typingAttributes))
+        editor.didChangeText()
+        isSheetChanging = false
+        editor.breakUndoCoalescing()
+        rendering?.cancel()
+        isSheetCurrent = true
+        return TableText(editor.string, separator: separator)
     }
 
     /// The formatted side follows the edited one.
@@ -190,7 +240,10 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         readerScroll.reflectScrolledClipView(readerScroll.contentView)
     }
 
-    private func applySize() { editor.font = .monospacedSystemFont(ofSize: size, weight: .regular) }
+    private func applySize() {
+        editor.font = .monospacedSystemFont(ofSize: size, weight: .regular)
+        sheet?.size = size
+    }
 
     @objc private func adoptSettings() {
         color()
@@ -216,9 +269,19 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         }
     }
 
+    /// The history of the text, also for changes in the table. Cells being edited have one of their own.
+    private let history = UndoManager()
+    func undoManager(for view: NSTextView) -> UndoManager? { history }
+
     /// Compares the text itself, so typing something and taking it back counts as no change.
     var hasChanges: Bool { !isDiscarded && editor.string != file.text }
     private var isDiscarded = false
+
+    /// Undoing does not count as typing while only the table is there.
+    @objc private func historyMoved() {
+        showChanges()
+        if sheet != nil, mode != .edit { render() }
+    }
 
     @objc private func showChanges() { window?.isDocumentEdited = hasChanges }
 
@@ -226,7 +289,9 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         guard notification.object as? NSTextView === editor else { return }
         showChanges()
         color(after: .milliseconds(80))
-        if mode == .both { render(after: .milliseconds(150)) }
+        guard !isSheetChanging else { return }
+        // Undoing changes the text also while only the table is there.
+        if mode == .both || mode == .read && sheet != nil { render(after: .milliseconds(mode == .both ? 150 : 0)) } else { isSheetCurrent = false }
     }
 
     func textView(_ view: NSTextView, clickedOnLink link: Any, at index: Int) -> Bool {
@@ -251,6 +316,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
     @objc func largerIcons(_ sender: Any?) { size += 1; applySize(); if mode != .edit { render() } }
     @objc func smallerIcons(_ sender: Any?) { size -= 1; applySize(); if mode != .edit { render() } }
     @objc func filterFolder(_ sender: Any?) {
+        if mode != .edit, let searchField { return searchField.beginSearchInteraction() }
         let find = NSMenuItem()
         find.tag = NSTextFinder.Action.showFindInterface.rawValue
         (mode == .read ? reader : editor).performTextFinderAction(find)
@@ -261,6 +327,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     /// False if the file was not written.
     func save() async -> Bool {
+        sheet?.endEditing()
         guard hasChanges else { return true }
         await followFile()
         var changed = file
@@ -327,6 +394,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     /// Asks if something is not saved yet.
     func mayClose() async -> Bool {
+        sheet?.endEditing()
         guard hasChanges else { return true }
         window?.makeKeyAndOrderFront(nil)
         let alert = NSAlert()
@@ -346,6 +414,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        sheet?.endEditing()
         guard hasChanges else { return true }
         Task { if await mayClose() { sender.close() } }
         return false
@@ -360,20 +429,37 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     // MARK: Toolbar
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.modeItem] }
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.modeItem] }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.modeItem] + (sheet == nil ? [] : [Self.searchItem]) }
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        if id == Self.searchItem {
+            let item = NSSearchToolbarItem(itemIdentifier: id)
+            item.searchField.delegate = self
+            item.searchField.placeholderString = text("Search")
+            item.preferredWidthForSearchField = 180
+            searchField = item
+            return item
+        }
         guard id == Self.modeItem else { return nil }
-        let images = Mode.allCases.map { NSImage(systemSymbolName: $0.symbol, accessibilityDescription: $0.title) ?? NSImage() }
+        let isTable = sheet != nil
+        func title(_ mode: Mode) -> String { isTable && mode != .both ? mode == .read ? text("Table") : text("Text") : mode.title }
+        let images = Mode.allCases.map { NSImage(systemSymbolName: $0.symbol(isTable: isTable), accessibilityDescription: title($0)) ?? NSImage() }
         let views = NSSegmentedControl(images: images, trackingMode: .selectOne, target: self, action: #selector(modeChosen(_:)))
-        for mode in Mode.allCases { views.setToolTip(mode.title, forSegment: mode.rawValue) }
+        for mode in Mode.allCases { views.setToolTip(title(mode), forSegment: mode.rawValue) }
         views.selectedSegment = mode.rawValue
         modeSwitch = views
         let item = NSToolbarItem(itemIdentifier: id)
         item.view = views
         item.label = text("View")
         return item
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        guard let field = notification.object as? NSSearchField else { return }
+        // Searching is for the table.
+        if mode == .edit, !field.stringValue.isEmpty { mode = .read; field.window?.makeFirstResponder(field) }
+        sheet?.search = field.stringValue
     }
 
     @objc private func modeChosen(_ sender: NSSegmentedControl) { mode = Mode(rawValue: sender.selectedSegment) ?? .read }

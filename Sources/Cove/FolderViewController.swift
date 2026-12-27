@@ -802,10 +802,12 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         let openInTab = nodes.contains { $0.item?.isFolder == true } ? [("Open in New Tab", #selector(openInTab(_:)))] : []
         let openBeside = nodes.count == 1 ? openInTab.map { _ in (isNarrow ? "Open in Other Pane" : "Open Side by Side", #selector(openBeside(_:))) } : []
         let across = isNarrow ? [[("Copy to Other Pane", #selector(copyAcross(_:))), ("Move to Other Pane", #selector(moveAcross(_:)))]] : []
+        let areArchives = nodes.allSatisfy { FileOperations.isArchive($0.url) && $0.item?.isFolder == false }
         let groups: [[(String, Selector)]] = [
-            [("Open", #selector(openSelection(_:)))] + openInTab + openBeside + [("Quick Look", #selector(toggleQuickLook(_:))), ("Show in Finder", #selector(showInFinder(_:))), ("Open in Terminal", #selector(openTerminal(_:)))],
+            // Whatever a double-click does with archives, this is always here.
+            [("Open", #selector(openSelection(_:)))] + (areArchives ? [("Look Inside", #selector(lookInside(_:)))] : []) + openInTab + openBeside + [("Quick Look", #selector(toggleQuickLook(_:))), ("Show in Finder", #selector(showInFinder(_:))), ("Open in Terminal", #selector(openTerminal(_:)))],
             (Settings.cutsFiles ? [("Cut", #selector(cut(_:)))] : []) + [("Copy", #selector(copy(_:))), ("Copy Path", #selector(copyPath(_:)))] + (Settings.shows(Settings.shelf) ? [("Put on Shelf", #selector(putOnShelf(_:)))] : []) + [("Duplicate", #selector(duplicateSelection(_:))), ("Rename", #selector(renameSelection(_:)))],
-            (nodes.allSatisfy { FileOperations.isArchive($0.url) && $0.item?.isFolder == false } ? [("Unpack", #selector(unpackSelection(_:))), ("Look Inside", #selector(lookInside(_:)))] : []) + [("Compress", #selector(compressSelection(_:))), ("Get Info", #selector(showInfo(_:)))],
+            (areArchives ? [("Unpack", #selector(unpackSelection(_:)))] : []) + [("Compress", #selector(compressSelection(_:))), ("Get Info", #selector(showInfo(_:)))],
         ] + across + [
             [(nodes.contains { CloudDrives.holds($0.url) } ? "Delete Permanently…" : "Move to Trash", #selector(trashSelection(_:)))],
         ]
@@ -1018,11 +1020,11 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
                 onOpenFolder?(folder)
             }
             guard !inTabs else { return }
-            let text = Settings.shows(Settings.textEditor), markdown = Settings.shows(Settings.markdown)
+            let text = Settings.shows(Settings.textEditor), markdown = Settings.shows(Settings.markdown), tables = Settings.shows(Settings.tables)
             let archives = resolved.filter { $0.1 == nil && FileOperations.isArchive($0.0) }.map(\.0)
             if !archives.isEmpty { openArchives(archives) }
             for (url, folder) in resolved where folder == nil && !archives.contains(url) {
-                if text || markdown, await Background.run({ TextEditors.wants(url, text: text, markdown: markdown) }), await TextEditors.shared.show(url, beside: view.window) { continue }
+                if text || markdown || tables, await Background.run({ TextEditors.wants(url, text: text, markdown: markdown, tables: tables) }), await TextEditors.shared.show(url, beside: view.window) { continue }
                 if !NSWorkspace.shared.open(url) { NSSound.beep() }
             }
         }

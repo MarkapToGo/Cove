@@ -16,7 +16,7 @@ enum Settings {
     static let menuIcons = "ShowMenuIcons", shelf = "ShowShelf"
     nonisolated static let diskSpace = "ShowDiskSpace", airDrop = "ShowAirDrop", network = "ShowNetwork", photos = "ShowPhotos", driveIcons = "ShowDriveIcons"
     /// A double-click opens such files in Cove, and not in their app.
-    static let textEditor = "TextEditor", markdown = "MarkdownEditor"
+    static let textEditor = "TextEditor", markdown = "MarkdownEditor", tables = "TableEditor"
     static let folderTree = "FolderTree"
     nonisolated static let drives = "ShowDrives", trash = "ShowTrash"
     /// Off until the user wants it. It makes the sidebar busier.
@@ -329,6 +329,7 @@ struct SettingsView: View {
     @AppStorage(Settings.finderClicks) private var finderClicks = false
     @AppStorage(Settings.textEditor) private var textEditor = true
     @AppStorage(Settings.markdown) private var markdown = true
+    @AppStorage(Settings.tables) private var tables = true
     @AppStorage(Settings.cutting) private var cutting = true
     @AppStorage(Settings.appearance) private var look = Settings.Look.dark.rawValue
     @AppStorage(FolderViews.setting) private var remembersViews = true
@@ -410,9 +411,10 @@ struct SettingsView: View {
             Section {
                 Toggle(text("Open text files in Cove"), isOn: $textEditor)
                 Toggle(text("Open Markdown in Cove"), isOn: $markdown)
+                Toggle(text("Open CSV tables in Cove"), isOn: $tables)
                 Toggle(text("Colors for code"), isOn: $colorsCode)
             } header: {
-                Text(text("Text and Markdown"))
+                Text(text("Text, Markdown and Tables"))
             } footer: {
                 Text(text("Switched off, a double-click opens them in their usual app. “Open With” always offers both.")).foregroundStyle(.secondary)
             }

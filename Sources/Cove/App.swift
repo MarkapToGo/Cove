@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Stopping in the middle of a copy is safe, but only when the user wants it.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        TextEditors.shared.finishTyping()
         if TextEditors.shared.open.contains(where: \.hasChanges) {
             // Asked again once everything is saved, for what else may still be running.
             Task { if await TextEditors.shared.closeAll() { NSApp.terminate(nil) } else { Updater.shared.stayed() } }

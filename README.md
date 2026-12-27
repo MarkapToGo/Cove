@@ -34,6 +34,7 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 - **Trash with Put Back:** See where each file was and send it back there.
 - **History:** Everything you moved, renamed or deleted, each with its own undo.
 - **Text and Markdown:** Read and edit them in Cove, with colors for code.
+- **CSV tables:** Sort, search and edit them in Cove. Saving changes only the cells you edited.
 - **Quick jump:** Press ⌘K and type part of a folder name or command.
 - **Cloud drives (beta):** Connect them with rclone, encrypted ones too.
 - **Photo library:** Apple Photos in the sidebar

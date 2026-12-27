@@ -127,6 +127,18 @@ extension AppTests {
             list.openArchives([zip])
             try await wait { FileManager.default.fileExists(atPath: root.appending(path: "Paket/a.txt").path) }
 
+            // Looking inside is always in the menu, right below the two entries for opening. Only for archives.
+            list.mode = .icons
+            try await wait { list.allItems.count == 4 && list.icons.menu != nil }
+            let menu = NSMenu(), look = Cove.text("Look Inside")
+            let places = (0..<4).map { index in
+                list.icons.clickedIndex = index
+                list.menuNeedsUpdate(menu)
+                return menu.items.firstIndex { $0.title == look }
+            }
+            #expect(places.compactMap(\.self) == [2])
+            list.mode = .list
+
             UserDefaults.standard.set("look", forKey: Settings.archives)
             list.openArchives([zip])
             let window = try #require(ArchiveWindows.shared.open.first)
