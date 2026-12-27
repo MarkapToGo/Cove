@@ -33,6 +33,7 @@
 "Actual Size" = "实际大小";
 "Add" = "添加";
 "Add a file type" = "添加文件类型";
+"Add Entry" = "添加项";
 "Add Folder" = "添加文件夹";
 "Add Folder…" = "添加文件夹…";
 "Add Row Below" = "在下方添加行";
@@ -82,6 +83,7 @@
 "Cloud drives have no Trash. Cove can't undo this. Folders are deleted with everything in them." = "云端硬盘没有废纸篓。Cove 无法撤销此操作。文件夹会连同其中的所有内容一起删除。";
 "Cloud drives need rclone." = "云端硬盘需要 rclone。";
 "Colors for code" = "代码着色";
+"Comment" = "注释";
 "Compress" = "压缩";
 "Connect" = "连接";
 "Connect Cloud Storage" = "连接云存储";
@@ -121,6 +123,7 @@
 "Deep Blue" = "深蓝色";
 "Default App" = "默认 App";
 "Delete %@ Rows" = "删除 %@ 行";
+"Delete Entry" = "删除项";
 "Delete Permanently" = "永久删除";
 "Delete Permanently…" = "永久删除…";
 "Delete Row" = "删除行";
@@ -184,6 +187,7 @@
 "Go to Folder…" = "前往文件夹…";
 "Go to a folder or run a command" = "前往文件夹或运行命令";
 "Graphite" = "石墨色";
+"Group" = "组";
 "Group %@" = "群组 %@";
 "Hard Disk" = "硬盘";
 "Hide" = "隐藏";
@@ -222,6 +226,9 @@
 "Light" = "浅色";
 "Like the Mac" = "跟随 Mac";
 "Line %@ can’t be read." = "无法读取第 %@ 行。";
+"Line %@ of %@" = "第 %@ 行，共 %@ 行";
+"Line numbers for code" = "代码显示行号";
+"List" = "列表";
 "Lists what you moved, renamed and deleted since Cove was opened, each with its own undo." = "列出自打开 Cove 以来移动、重命名和删除的内容,每一项都可单独撤销。";
 "Loading version %@ …" = "正在载入版本 %@…";
 "Locations" = "位置";
@@ -243,7 +250,9 @@
 "Move Up" = "上移";
 "Move to Other Pane" = "移到另一面板";
 "Move to Trash" = "移到废纸篓";
+"new" = "new";
 "Nothing found." = "未找到任何内容。";
+"Number" = "数字";
 "NVMe Drive" = "NVMe 磁盘";
 "NVMe drives, SSDs, hard disks, USB sticks and memory cards each look different." = "NVMe 磁盘、SSD、硬盘、U 盘和存储卡的外观各不相同。";
 "Name" = "名称";
@@ -272,6 +281,7 @@
 "Nothing is being copied." = "当前没有正在拷贝的内容。";
 "Now" = "当前";
 "Off" = "关闭";
+"On or Off" = "开或关";
 "Only if you already used one in rclone" = "仅当你已在 rclone 中使用过时填写";
 "Open" = "打开";
 "Open All" = "全部展开";
@@ -391,6 +401,7 @@
 "Start with the table, tree or preview" = "先显示表格、树状图或预览";
 "Stop and Quit" = "停止并退出";
 "Subfolders Too" = "包括子文件夹";
+"Switch On or Off" = "打开或关闭";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "关闭后,连按会用平常的 App 打开。“打开方式”始终提供两种选择。";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "关闭后，位置只是被隐藏，不会断开连接或删除任何内容。";
 "Switched off, every file opens as text to edit. The buttons at the top change the view." = "关闭时，所有文件都以可编辑的文本打开。用顶部按钮切换显示方式。";

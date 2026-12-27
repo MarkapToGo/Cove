@@ -4,6 +4,8 @@ import CoveCore
 /// What stands beside the text of a file: a table for CSV, a tree for settings files. The text stays what is saved.
 protocol TextSide: AnyObject {
     var scroll: NSScrollView { get }
+    /// The list with everything around it.
+    var panel: NSView { get }
     /// What gets the keys.
     var focus: NSView { get }
     var size: CGFloat { get set }
@@ -26,6 +28,8 @@ protocol TextSide: AnyObject {
     func endEditing()
 }
 
+extension TextSide { var panel: NSView { scroll } }
+
 /// One entry on screen. Made when the one it is in is opened.
 final class TreeItem {
     let entry: Int, place: Int
@@ -36,11 +40,12 @@ final class TreeItem {
 
 /// Settings as a tree that can be folded.
 final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, NSMenuDelegate {
-    private static let nameColumn = NSUserInterfaceItemIdentifier("name"), valueColumn = NSUserInterfaceItemIdentifier("value")
+    private static let nameColumn = NSUserInterfaceItemIdentifier("name"), valueColumn = NSUserInterfaceItemIdentifier("value"), noteColumn = NSUserInterfaceItemIdentifier("note")
     /// Opening more than this at once takes too long.
     private static let mostOpened = 5000
 
-    let scroll = NSScrollView(), view = TreeView()
+    let scroll = NSScrollView(), view = TreeView(), panel: NSView
+    let adder = NSPopUpButton(frame: .zero, pullsDown: true), remover = NSButton(), place = NSTextField(labelWithString: "")
     var focus: NSView { view }
     var history: UndoManager? { get { view.history } set { view.history = newValue } }
     var onText: (() -> String)?
@@ -56,7 +61,9 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
     private var filter: Set<Int>?, filtering: Task<Void, Never>?
     /// What was open before searching.
     private var before: Set<String>?
-    private var editing: (field: NSTextField, item: TreeItem, old: String)?
+    private var editing: (field: NSTextField, item: TreeItem, old: String, isName: Bool)?
+    /// Just added: after its name comes its value.
+    private var isNew = false
     private var clicked: TreeItem?
 
     var size: CGFloat = 13 { didSet { if size != oldValue { endEditing(); view.scale(from: oldValue, to: size) { $0 === view.outlineTableColumn } } } }
@@ -76,6 +83,7 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
         self.ending = ending
         self.isFixed = isFixed
         tree = TreeText("", ending: ending)
+        panel = NSView()
         super.init()
         for (id, title, width) in [(Self.nameColumn, text("Name"), 300), (Self.valueColumn, text("Value"), 440)] as [(NSUserInterfaceItemIdentifier, String, CGFloat)] {
             let column = NSTableColumn(identifier: id)
@@ -97,6 +105,7 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
         view.doubleAction = #selector(doubleClicked(_:))
         view.onCopy = { [weak self] in self?.copyEntry() }
         view.onReturn = { [weak self] in self.map { $0.act(on: $0.view.selectedRow) } }
+        view.onDelete = { [weak self] in self.map { $0.delete($0.item(at: $0.view.selectedRow)) } }
         let menu = NSMenu()
         menu.delegate = self
         view.menu = menu
@@ -104,18 +113,81 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
+        makePanel()
     }
+
+    /// Below the tree: add, delete, and where the chosen entry is.
+    private func makePanel() {
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.autoenablesItems = false
+        adder.menu = menu
+        adder.isBordered = false
+        (adder.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+        adder.toolTip = text("Add Entry")
+        adder.setAccessibilityLabel(text("Add Entry"))
+        remover.isBordered = false
+        remover.image = NSImage(systemSymbolName: "minus", accessibilityDescription: text("Delete Entry"))
+        remover.toolTip = text("Delete Entry")
+        remover.target = self
+        remover.action = #selector(deleteChosen(_:))
+        place.font = .systemFont(ofSize: 11)
+        place.textColor = .secondaryLabelColor
+        place.lineBreakMode = .byTruncatingHead
+        place.isSelectable = true
+        place.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        fillAdder(menu)
+        let line = NSBox(), bar = NSStackView(views: isFixed ? [place] : [adder, remover, place])
+        line.boxType = .separator
+        bar.spacing = 8
+        bar.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 10)
+        for part in [scroll, line, bar] as [NSView] { part.translatesAutoresizingMaskIntoConstraints = false; panel.addSubview(part) }
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: panel.topAnchor), scroll.leadingAnchor.constraint(equalTo: panel.leadingAnchor), scroll.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            line.topAnchor.constraint(equalTo: scroll.bottomAnchor), line.leadingAnchor.constraint(equalTo: panel.leadingAnchor), line.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            bar.topAnchor.constraint(equalTo: line.bottomAnchor), bar.leadingAnchor.constraint(equalTo: panel.leadingAnchor), bar.trailingAnchor.constraint(lessThanOrEqualTo: panel.trailingAnchor),
+            bar.bottomAnchor.constraint(equalTo: panel.bottomAnchor), bar.heightAnchor.constraint(equalToConstant: 26),
+            adder.widthAnchor.constraint(equalToConstant: 22), remover.widthAnchor.constraint(equalToConstant: 18),
+        ])
+        showPlace()
+    }
+
+    private func showPlace() {
+        let chosen = item(at: view.selectedRow)
+        place.stringValue = chosen.map(address) ?? ""
+        remover.isEnabled = chosen != nil && mayRearrange
+        adder.isEnabled = mayRearrange && search.isEmpty
+    }
+
+    func outlineViewSelectionDidChange(_ notification: Notification) { showPlace() }
 
     // MARK: Showing
 
     func outdate() { isCurrent = false }
 
     func read(_ source: String) async {
-        let ending = ending, new = await Background.run { TreeText(source, ending: ending) }
+        let ending = ending, (new, hasNotes) = await Background.run { let new = TreeText(source, ending: ending); return (new, new.hasNotes()) }
         guard !Task.isCancelled, !isCurrent else { return }
         isCurrent = true
+        showNotes(hasNotes || view.tableColumns.count > 2 && new.badLine != nil)
         badLine = new.badLine
-        if new.badLine != nil, tree.count > 1 { onShow?() } else { adopt(new) }
+        if new.badLine != nil, tree.count > 1 { showPlace(); onShow?() } else { adopt(new) }
+    }
+
+    /// Comments have a column of their own, where there are some.
+    private func showNotes(_ isWanted: Bool) {
+        guard isWanted != (view.tableColumns.count > 2) else { return }
+        endEditing()
+        if isWanted {
+            let column = NSTableColumn(identifier: Self.noteColumn), all = max(scroll.contentSize.width, 600)
+            column.title = text("Comment")
+            column.minWidth = 80
+            view.tableColumns[0].width = min(view.tableColumns[0].width, all * 0.32)
+            view.tableColumns[1].width = all * 0.3
+            column.width = all * 0.38
+            view.addTableColumn(column)
+        } else { view.removeTableColumn(view.tableColumns[2]) }
+        view.sizeLastColumnToFit()
     }
 
     private func adopt(_ new: TreeText) {
@@ -129,6 +201,7 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
         if isFirst { openSome(); isFirst = false } else { reopen(open) }
         if let selected, let row = (0..<view.numberOfRows).first(where: { self.item(at: $0).map(path) == selected }) { view.selectRowIndexes([row], byExtendingSelection: false) }
         if !search.isEmpty { look() }
+        showPlace()
         onShow?()
     }
 
@@ -201,20 +274,84 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
     /// What an entry is called: in a list its number, counted from 1.
     private func title(_ item: TreeItem) -> String { tree.name(item.entry) ?? String(item.place + 1) }
 
-    private func shown(_ entry: Int) -> String {
-        if tree.holds(entry) { return tree.size(entry) == 1 ? text("1 entry") : text("%@ entries", tree.size(entry).formatted()) }
-        return TableSide.shown(tree.value(entry, longest: 400))
+    /// Folded groups tell what is in them.
+    private func shown(_ item: TreeItem) -> String {
+        let entry = item.entry
+        guard tree.holds(entry) else { return TableSide.shown(tree.value(entry, longest: 400)) }
+        let size = tree.size(entry) == 1 ? text("1 entry") : text("%@ entries", tree.size(entry).formatted())
+        return tree.size(entry) == 0 || view.isItemExpanded(item) ? size : size + "  –  " + tree.preview(entry)
     }
+
+    private static func symbol(_ kind: TreeText.Kind) -> String {
+        switch kind {
+        case .object: "curlybraces"
+        case .list: "list.number"
+        case .text: "textformat"
+        case .number: "number"
+        case .word: "switch.2"
+        case .date: "calendar"
+        case .data: "doc"
+        }
+    }
+
+    private func ink(_ entry: Int) -> NSColor {
+        guard CodeInk.isOn else { return .labelColor }
+        return switch tree.kind(entry) {
+        case .text: CodeInk.color(.string)
+        case .number, .date: CodeInk.color(.number)
+        case .word: CodeInk.color(.keyword)
+        case .object, .list, .data: .tertiaryLabelColor
+        }
+    }
+
+    /// Whether a value is on or off. Nil for all others.
+    private func isOn(_ entry: Int) -> Bool? { tree.kind(entry) == .word ? ["true": true, "false": false][tree.value(entry, longest: 8).lowercased()] : nil }
 
     func outlineView(_ view: NSOutlineView, viewFor column: NSTableColumn?, item: Any) -> NSView? {
         guard let column, let item = item as? TreeItem else { return nil }
-        let cell = view.makeView(withIdentifier: column.identifier, owner: nil) as? CellView ?? CellView(column.identifier)
+        let cell = view.makeView(withIdentifier: column.identifier, owner: nil) as? TreeCell ?? TreeCell(column.identifier)
         cell.field.font = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
-        let isName = column.identifier == Self.nameColumn
-        cell.field.stringValue = isName ? title(item) : shown(item.entry)
-        cell.field.textColor = isName ? tree.name(item.entry) == nil ? .tertiaryLabelColor : .labelColor : tree.holds(item.entry) ? .tertiaryLabelColor : .labelColor
         cell.field.delegate = self
+        cell.toolTip = nil
+        switch column.identifier {
+        case Self.nameColumn:
+            cell.field.stringValue = title(item)
+            cell.field.textColor = tree.name(item.entry) == nil ? .tertiaryLabelColor : .labelColor
+            cell.icon.image = NSImage(systemSymbolName: Self.symbol(tree.kind(item.entry)), accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: size * 0.8, weight: .regular))
+            cell.iconWidth = (size * 1.5).rounded()
+        case Self.noteColumn:
+            let note = tree.note(item.entry)
+            cell.field.stringValue = note.map(TableSide.shown) ?? ""
+            cell.field.textColor = .secondaryLabelColor
+            cell.toolTip = note
+        default:
+            cell.field.stringValue = shown(item)
+            cell.field.textColor = tree.holds(item.entry) ? .tertiaryLabelColor : ink(item.entry)
+            let isOn = isOn(item.entry)
+            cell.check.isHidden = isOn == nil
+            cell.field.isHidden = isOn != nil
+            if let isOn {
+                cell.check.state = isOn ? .on : .off
+                cell.check.attributedTitle = NSAttributedString(string: " " + tree.value(item.entry), attributes: [.font: cell.field.font ?? .systemFont(ofSize: size), .foregroundColor: ink(item.entry)])
+                cell.check.isEnabled = mayEdit(item)
+                cell.check.target = self
+                cell.check.action = #selector(checked(_:))
+            }
+        }
         return cell
+    }
+
+    func outlineViewItemDidExpand(_ notification: Notification) { reloadValue(notification.userInfo?["NSObject"]) }
+    func outlineViewItemDidCollapse(_ notification: Notification) { reloadValue(notification.userInfo?["NSObject"]) }
+    private func reloadValue(_ item: Any?) {
+        guard editing == nil, let item, case let row = view.row(forItem: item), row >= 0 else { return }
+        view.reloadData(forRowIndexes: [row], columnIndexes: [1])
+    }
+    /// Everything in sight, without folding or moving anything.
+    private func refresh() {
+        let rows = view.rows(in: view.visibleRect)
+        if let range = Range(rows), !range.isEmpty { view.reloadData(forRowIndexes: IndexSet(range), columnIndexes: IndexSet(view.tableColumns.indices)) }
+        showPlace()
     }
 
     // MARK: Editing a value
@@ -229,19 +366,48 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
 
     private func mayEdit(_ item: TreeItem) -> Bool { !isFixed && badLine == nil && !tree.holds(item.entry) && tree.kind(item.entry) != .data }
 
-    func edit(_ row: Int) {
+    private var mayRearrange: Bool { !isFixed && tree.canRearrange && badLine == nil }
+
+    @objc private func checked(_ sender: NSButton) { if let item = item(at: view.row(for: sender)) { toggle(item) } }
+
+    /// Turns on into off, written the same way.
+    func toggle(_ item: TreeItem) {
         endEditing()
-        guard let item = item(at: row), mayEdit(item) else { return NSSound.beep() }
+        let old = tree.value(item.entry)
+        guard mayEdit(item), let isOn = isOn(item.entry) else { return NSSound.beep() }
+        let new = isOn ? "false" : "true"
+        if !set(item, to: old == old.uppercased() ? new.uppercased() : old.first?.isUppercase == true ? new.capitalized : new) { NSSound.beep() }
+        refresh()
+    }
+
+    /// Puts a new value into the text. False if it does not fit there, such as a word in place of a number.
+    private func set(_ item: TreeItem, to value: String) -> Bool {
+        guard isCurrent, let change = tree.changing(item.entry, to: value) else { return false }
+        return put(change)
+    }
+
+    /// For changes that leave all entries where they are. They only stand at other places in the text.
+    private func put(_ change: TableText.Change) -> Bool {
+        guard onChange?(change) == true, let source = onText?() else { return false }
+        let new = TreeText(source, ending: ending)
+        if new.badLine == nil, new.count == tree.count { tree = new; isCurrent = true } else { adopt(new) }
+        return true
+    }
+
+    func edit(_ row: Int, name isName: Bool = false) {
+        endEditing()
+        guard let item = item(at: row), isName ? mayRearrange && tree.name(item.entry) != nil : mayEdit(item) else { return NSSound.beep() }
+        if !isName, isOn(item.entry) != nil { return toggle(item) }
         view.scrollRowToVisible(row)
         view.selectRowIndexes([row], byExtendingSelection: false)
-        guard let field = (view.view(atColumn: 1, row: row, makeIfNecessary: true) as? CellView)?.field else { return }
-        let old = tree.value(item.entry)
+        guard let field = (view.view(atColumn: isName ? 0 : 1, row: row, makeIfNecessary: true) as? CellView)?.field else { return }
+        let old = isName ? title(item) : tree.value(item.entry)
         field.stringValue = old
         field.isEditable = true
         field.drawsBackground = true
         field.backgroundColor = .textBackgroundColor
         guard view.window?.makeFirstResponder(field) == true else { return }
-        editing = (field, item, old)
+        editing = (field, item, old, isName)
     }
 
     func endEditing() { if editing != nil { view.window?.makeFirstResponder(view) } }
@@ -260,27 +426,107 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
         now.field.isEditable = false
         now.field.drawsBackground = false
         if value != now.old {
-            // Refused if it does not fit there, such as a word in place of a number.
-            if isCurrent, let change = tree.changing(now.item.entry, to: value), onChange?(change) == true, let source = onText?() {
-                let new = TreeText(source, ending: ending)
-                // The same entries at other places in the text.
-                if new.badLine == nil, new.count == tree.count { tree = new; isCurrent = true } else { adopt(new) }
-            } else { NSSound.beep() }
+            let isDone = now.isName ? isCurrent && tree.renaming(now.item.entry, to: value).map(put) == true : set(now.item, to: value)
+            if !isDone { NSSound.beep() }
         }
-        now.field.stringValue = shown(now.item.entry)
+        now.field.stringValue = now.isName ? title(now.item) : shown(now.item)
+        let goesOn = isNew && now.isName && [.text, .number].contains(tree.kind(now.item.entry))
+        isNew = false
         if notification.userInfo?["NSTextMovement"] as? Int == NSTextMovement.return.rawValue {
-            DispatchQueue.main.async { [self] in _ = view.window?.makeFirstResponder(view) }
+            DispatchQueue.main.async { [self] in
+                _ = view.window?.makeFirstResponder(view)
+                refresh()
+                if goesOn, case let row = view.row(forItem: now.item), row >= 0 { edit(row) }
+            }
+        } else { refresh() }
+    }
+
+    // MARK: Adding and deleting
+
+    /// Where a new entry goes: into an open group, else behind the chosen entry.
+    private func goal(_ item: TreeItem?) -> (holder: TreeItem, sibling: TreeItem?) {
+        guard let item, let parent = item.parent else { return (root, nil) }
+        if tree.holds(item.entry), view.isItemExpanded(item) || tree.size(item.entry) == 0, !tree.kinds(for: item.entry).isEmpty { return (item, nil) }
+        return (parent, item)
+    }
+
+    func add(_ kind: TreeText.New, at item: TreeItem?) {
+        endEditing()
+        let (holder, sibling) = goal(item)
+        guard mayRearrange, isCurrent, search.isEmpty, let added = tree.adding(kind, named: text("new"), to: holder.entry, after: sibling?.entry), onChange?(added.change) == true, let source = onText?() else { return NSSound.beep() }
+        adopt(TreeText(source, ending: ending))
+        isCurrent = true
+        var now = root
+        for place in added.path {
+            if now !== root { view.expandItem(now) }
+            guard let next = children(now).first(where: { $0.place == place }) else { return }
+            now = next
         }
+        let row = view.row(forItem: now)
+        guard row >= 0 else { return }
+        view.selectRowIndexes([row], byExtendingSelection: false)
+        view.scrollRowToVisible(row)
+        if tree.name(now.entry) != nil { edit(row, name: true); isNew = true } else if [.text, .number].contains(kind) { edit(row) }
+    }
+
+    func delete(_ item: TreeItem?) {
+        endEditing()
+        guard let item, mayRearrange, isCurrent, let change = tree.deleting(item.entry), case let row = view.row(forItem: item), onChange?(change) == true, let source = onText?() else { return NSSound.beep() }
+        view.deselectAll(nil)
+        adopt(TreeText(source, ending: ending))
+        isCurrent = true
+        if view.numberOfRows > 0 { view.selectRowIndexes([min(max(row, 0), view.numberOfRows - 1)], byExtendingSelection: false) }
+    }
+
+    @objc private func deleteChosen(_ sender: Any?) { delete(item(at: view.selectedRow)) }
+    @objc private func deleteClicked(_ sender: Any?) { delete(clicked) }
+    @objc private func renameClicked(_ sender: Any?) { if let clicked { edit(view.row(forItem: clicked), name: true) } }
+
+    private static func title(_ kind: TreeText.New) -> String {
+        switch kind {
+        case .text: text("Text")
+        case .number: text("Number")
+        case .word: text("On or Off")
+        case .object: text("Group")
+        case .list: text("List")
+        }
+    }
+    private final class Wish { let kind: TreeText.New, item: TreeItem?; init(_ kind: TreeText.New, _ item: TreeItem?) { self.kind = kind; self.item = item } }
+    @objc private func addWished(_ sender: NSMenuItem) { if let wish = sender.representedObject as? Wish { add(wish.kind, at: wish.item) } }
+
+    private func addKinds(to menu: NSMenu, at item: TreeItem?) {
+        for kind in tree.kinds(for: goal(item).holder.entry) {
+            let choice = menu.addItem(withTitle: Self.title(kind), action: #selector(addWished(_:)), keyEquivalent: "")
+            choice.target = self
+            choice.representedObject = Wish(kind, item)
+            choice.image = NSImage(systemSymbolName: Self.symbol([.text: .text, .number: .number, .word: .word, .object: .object, .list: .list][kind] ?? .text), accessibilityDescription: nil)
+        }
+    }
+
+    /// The first item of a pull-down button is what the button shows.
+    private func fillAdder(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(withTitle: "", action: nil, keyEquivalent: "").image = NSImage(systemSymbolName: "plus", accessibilityDescription: text("Add Entry"))
+        addKinds(to: menu, at: item(at: view.selectedRow))
     }
 
     // MARK: Menu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === adder.menu { return fillAdder(menu) }
         menu.removeAllItems()
         func add(_ title: String, _ action: Selector) { menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self }
         clicked = item(at: view.clickedRow)
         if let clicked {
-            if mayEdit(clicked) { add(text("Edit Value"), #selector(editClicked(_:))) }
+            if mayEdit(clicked) { add(isOn(clicked.entry) == nil ? text("Edit Value") : text("Switch On or Off"), #selector(editClicked(_:))) }
+            if mayRearrange {
+                if tree.name(clicked.entry) != nil { add(text("Rename"), #selector(renameClicked(_:))) }
+                let kinds = NSMenu()
+                addKinds(to: kinds, at: clicked)
+                if search.isEmpty, !kinds.items.isEmpty { menu.addItem(withTitle: text("Add Entry"), action: nil, keyEquivalent: "").submenu = kinds }
+                add(text("Delete Entry"), #selector(deleteClicked(_:)))
+            }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
             if !tree.holds(clicked.entry) { add(text("Copy Value"), #selector(copyValue(_:))) }
             add(text("Copy Name"), #selector(copyName(_:)))
             add(text("Copy Name with Path"), #selector(copyAddress(_:)))
@@ -322,7 +568,7 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
 
 /// The tree itself, with the keys of a list.
 final class TreeView: NSOutlineView {
-    var onCopy: (() -> Void)?, onReturn: (() -> Void)?
+    var onCopy: (() -> Void)?, onReturn: (() -> Void)?, onDelete: (() -> Void)?
     var history: UndoManager?
     override var undoManager: UndoManager? { history ?? super.undoManager }
     @objc func undo(_ sender: Any?) { history?.undo() }
@@ -336,9 +582,30 @@ final class TreeView: NSOutlineView {
         default: super.validateUserInterfaceItem(item)
         }
     }
-    override func keyDown(with event: NSEvent) { if [36, 76].contains(event.keyCode) { onReturn?() } else { super.keyDown(with: event) } }
+    override func keyDown(with event: NSEvent) { if [36, 76].contains(event.keyCode) { onReturn?() } else if [51, 117].contains(event.keyCode) { onDelete?() } else { super.keyDown(with: event) } }
     override func validateProposedFirstResponder(_ responder: NSResponder, for event: NSEvent?) -> Bool {
         if let field = responder as? NSTextField, !field.isEditable { return false }
         return super.validateProposedFirstResponder(responder, for: event)
+    }
+}
+
+/// A cell with a sign for the kind before the name, or a box to check in place of a value.
+final class TreeCell: CellView {
+    let icon = NSImageView(), check = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    var iconWidth: CGFloat = 0 { didSet { needsLayout = true } }
+
+    override init(_ id: NSUserInterfaceItemIdentifier) {
+        super.init(id)
+        icon.contentTintColor = .tertiaryLabelColor
+        check.isHidden = true
+        addSubview(icon)
+        addSubview(check)
+    }
+
+    override func layout() {
+        super.layout()
+        icon.frame = NSRect(x: 0, y: 0, width: iconWidth, height: bounds.height)
+        if iconWidth > 0 { field.frame.origin.x = iconWidth + 5; field.frame.size.width = max(0, bounds.width - iconWidth - 5) }
+        check.frame = NSRect(x: 2, y: 0, width: min(check.intrinsicContentSize.width + 4, bounds.width), height: bounds.height)
     }
 }

@@ -16,7 +16,7 @@ public struct TreeText: Sendable {
         var first: Int32 = -1, last: Int32 = -1, next: Int32 = -1, count: Int32 = 0
     }
 
-    let format: Format
+    let format: Format, ending: String
     let units: [UInt16]
     let entries: [Entry]
     /// The line that could not be read.
@@ -33,6 +33,7 @@ public struct TreeText: Sendable {
     public init(_ text: String, ending: String) {
         let units = Array(text.utf16), ending = ending.lowercased()
         self.units = units
+        self.ending = ending
         // The start tells more than the ending: ".config" can be anything.
         var start = 0
         while start < units.count {
@@ -168,7 +169,7 @@ public struct TreeText: Sendable {
         }
     }
 
-    private static func quote(_ text: String) -> Character? {
+    static func quote(_ text: String) -> Character? {
         guard text.count >= 2, let first = text.first, first == "\"" || first == "'", text.last == first else { return nil }
         return first
     }
@@ -305,8 +306,8 @@ struct TreeReader {
             return
         }
         switch sign() {
-        case 123: at += 1; try readObject(0, depth: 0)
-        case 91: at += 1; entries[0].kind = .list; try readList(0, depth: 0)
+        case 123: let start = at; at += 1; try readObject(0, depth: 0); entries[0].value = range(start, at)
+        case 91: let start = at; at += 1; entries[0].kind = .list; try readList(0, depth: 0); entries[0].value = range(start, at)
         default: try readValue(Self.noName, in: 0, depth: 0)
         }
         try skip()
@@ -455,11 +456,13 @@ struct TreeReader {
             if first == 35 || first == 59 && format != .toml || first == 47 && start + 1 < end && units[start + 1] == 47 || first == 33 && format == .lines { goOn(); continue }
 
             if let now = open.last {
+                /// A block reaches from its first line to its last.
+                func close() { entries[now.entry].value = entries[now.entry].value.lowerBound..<Int32(end); open.removeLast() }
                 if now.isList {
-                    if first == 62 { open.removeLast() } else { add(.text, Self.noName, range(start, end), to: now.entry) }
+                    if first == 62 { close() } else { add(.text, Self.noName, range(start, end), to: now.entry) }
                     goOn(); continue
                 }
-                if first == 125 { open.removeLast(); goOn(); continue }
+                if first == 125 { close(); goOn(); continue }
             }
             if first == 91, open.isEmpty {
                 // [section], [a.b] or [[one of many]]
@@ -660,6 +663,7 @@ struct TreeReader {
         case "dict", "array":
             entries[0].kind = value.name == "dict" ? .object : .list
             if !value.isAlone { try readList(value.name, 0, depth: 0) }
+            entries[0].value = range(value.start, at)
         default: try readListed(value, Self.noName, in: 0, depth: 0)
         }
     }
@@ -693,6 +697,7 @@ struct TreeReader {
         case "dict", "array":
             let new = add(tag.name == "dict" ? .object : .list, name, range(tag.start, at), to: parent)
             if !tag.isAlone { try readList(tag.name, new, depth: depth) }
+            entries[new].value = range(tag.start, at)
         case "true", "false":
             guard tag.isAlone else { at = tag.start; throw Unreadable() }
             add(.word, name, range(tag.start, at), to: parent)

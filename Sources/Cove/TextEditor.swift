@@ -77,7 +77,7 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
     private var isSideChanging = false, isFirstLook = true
     /// Binary files are only shown.
     let isFixed: Bool
-    private var readSide: NSView { side?.scroll ?? readerScroll }
+    private var readSide: NSView { side?.panel ?? readerScroll }
     private weak var searchField: NSSearchToolbarItem?
     let editor: NSTextView, reader: NSTextView
     private let split = NSSplitView()
@@ -85,6 +85,9 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
     private weak var modeSwitch: NSSegmentedControl?
     private var rendering: Task<Void, Never>?, coloring: Task<Void, Never>?
     private var isColored = false
+    /// Beside code and settings files.
+    private(set) var numbers: LineNumbers?
+    private var lines = LineIndex(""), line = 1
     var onClose: (() -> Void)?
 
     var mode: Mode { didSet { if mode != oldValue { showMode() } } }
@@ -151,7 +154,9 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
         NotificationCenter.default.addObserver(self, selector: #selector(adoptSettings), name: .settingsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(scaleChanged), name: Scale.changed, object: nil)
         editor.textColor = .labelColor
+        lines = LineIndex(file.text)
         applySize()
+        showNumbers()
         showName()
         showMode()
         color()
@@ -173,8 +178,42 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
         window?.title = FileManager.default.displayName(atPath: url.path)
         window?.subtitle = FileManager.default.displayName(atPath: url.deletingLastPathComponent().path)
         window?.representedURL = url
-        guard let side, mode != .edit || side.badLine != nil, let summary = side.summary else { return }
-        window?.subtitle = isFixed ? summary + ", " + text("view only") : summary
+        var parts = mode == .read ? [] : [text("Line %@ of %@", line.formatted(), lines.count.formatted())]
+        if let side, mode != .edit || side.badLine != nil, let summary = side.summary { parts.append(summary) } else if mode == .read { parts.append(window?.subtitle ?? "") }
+        if isFixed { parts.append(text("view only")) }
+        window?.subtitle = parts.joined(separator: ", ")
+    }
+
+    // MARK: Lines
+
+    private func showNumbers() {
+        let isCode = tree != nil || !isMarkdown && CodeLanguage.of(url, firstLine: editor.string.prefix(200).prefix { $0 != "\n" }) != nil
+        let isWanted = isCode && Settings.shows(Settings.lineNumbers)
+        if isWanted, numbers == nil {
+            let new = LineNumbers(editor, in: editorScroll)
+            editorScroll.verticalRulerView = new
+            numbers = new
+        } else if !isWanted, numbers != nil {
+            editorScroll.verticalRulerView = nil
+            numbers = nil
+        }
+        editorScroll.hasVerticalRuler = isWanted
+        editorScroll.rulersVisible = isWanted
+        editorScroll.tile()
+        numbers?.show(lines, current: line)
+    }
+
+    private func showLine() {
+        let new = lines.line(at: editor.selectedRange().location)
+        line = new
+        numbers?.show(lines, current: new)
+        showName()
+    }
+
+    func textViewDidChangeSelection(_ notification: Notification) {
+        // While typing, the text has changed already, and its lines are counted right after.
+        guard notification.object as? NSTextView === editor, lines.line(at: editor.selectedRange().location) != line else { return }
+        showLine()
     }
 
     private func sideShown() {
@@ -248,9 +287,11 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
     private func applySize() {
         editor.font = .monospacedSystemFont(ofSize: size, weight: .regular)
         side?.size = size
+        numbers?.show(lines, current: line)
     }
 
     @objc private func adoptSettings() {
+        showNumbers()
         color()
         if mode != .edit { render() }
     }
@@ -284,6 +325,8 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
 
     /// Undoing does not count as typing while only the table is there.
     @objc private func historyMoved() {
+        lines = LineIndex(editor.string)
+        showLine()
         showChanges()
         if side != nil, mode != .edit || checks { render() }
     }
@@ -292,6 +335,8 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
 
     func textDidChange(_ notification: Notification) {
         guard notification.object as? NSTextView === editor else { return }
+        lines = LineIndex(editor.string)
+        showLine()
         showChanges()
         color(after: .milliseconds(80))
         guard !isSideChanging else { return }

@@ -464,4 +464,143 @@ extension AppTests.PasteTests {
         #expect(Scale.percent == 100 && abs(table.view.tableColumns[1].width - wide) < 12)
         for editor in [pack, notes, plain, sheet] { editor.close() }
     }
+
+    /// Code has numbers beside its lines, each at the height of its line, and the title bar tells where the cursor is.
+    @Test func numbersTheLines() async throws {
+        defer { cleanUp(); UserDefaults.standard.removeObject(forKey: Settings.lineNumbers) }
+        func open(_ name: String, _ content: String) async throws -> TextEditorController {
+            let url = root.appending(path: "Ziel/" + name)
+            try Data(content.utf8).write(to: url)
+            #expect(await OwnWindows.show(url, beside: nil))
+            return try #require(TextEditors.shared.open.first { $0.url == url })
+        }
+        let source = "import Foundation\n\n// " + String(repeating: "Eine lange Zeile, die umbricht. ", count: 12) + "\n" + (4...400).map { "let zahl\($0) = \($0)\n" }.joined()
+        let code = try await open("viel.swift", source), window = try #require(code.window), numbers = try #require(code.numbers), view = code.editor
+        window.layoutIfNeeded()
+        func said(_ line: Int, _ all: Int) -> Bool { window.subtitle.hasPrefix(Cove.text("Line %@ of %@", line.formatted(), all.formatted())) }
+        #expect(said(1, 401))
+        window.displayIfNeeded()
+        /// Whether each number stands where the first letter of its line is.
+        func fits() -> Bool {
+            let whole = view.string as NSString, shown = numbers.numbers()
+            guard shown.count > 5, zip(shown, shown.dropFirst()).allSatisfy({ $0.number + 1 == $1.number }) else { return false }
+            // Of a line cut off at the edge only the part in sight is told.
+            return shown.filter { $0.base < numbers.bounds.maxY }.allSatisfy { number, base in
+                let start = numbers.index.starts[number - 1], place = view.firstRect(forCharacterRange: NSRange(location: start, length: start < whole.length ? 1 : 0), actualRange: nil)
+                let y = numbers.convert(numbers.window!.convertPoint(fromScreen: place.origin), from: nil).y
+                // The lower edge of a letter is a little below the line it stands on.
+                return y - base > -1 && y - base < 9
+            }
+        }
+        #expect(fits() && numbers.numbers().first?.number == 1)
+        // The text begins beside the numbers and still ends inside the window.
+        #expect(numbers.ruleThickness > 25 && view.convert(NSPoint.zero, to: numbers).x >= numbers.ruleThickness - 1 && view.frame.width <= view.enclosingScrollView!.frame.width - numbers.ruleThickness)
+        view.setSelectedRange(NSRange(location: numbers.index.starts[2] + 5, length: 0))
+        #expect(said(3, 401))
+        window.layoutIfNeeded()
+        snapshot(window.contentView?.superview, "numbers")
+
+        view.setSelectedRange(NSRange(location: (view.string as NSString).length, length: 0))
+        view.scrollRangeToVisible(view.selectedRange())
+        window.layoutIfNeeded()
+        #expect(said(401, 401) && numbers.numbers().last?.number == 401 && fits())
+        snapshot(window.contentView?.superview, "numbers-end")
+        view.insertText("a\nb", replacementRange: view.selectedRange())
+        #expect(said(402, 402))
+        view.undoManager?.undo()
+        #expect(said(401, 401) || said(1, 401) || numbers.index.count == 401)
+        Scale.larger()
+        window.layoutIfNeeded()
+        #expect(fits())
+        Scale.set(100)
+        UserDefaults.standard.removeObject(forKey: "EditorTextSize")
+
+        // Letters and notes have none, but still tell the line.
+        let plain = try await open("brief.txt", "eins\nzwei"), notes = try await open("n.md", "# a\n\nb"), pack = try await open("p.mcmeta", "{\n}")
+        #expect(plain.numbers == nil && notes.numbers == nil && pack.numbers != nil && plain.window?.subtitle.contains("2") == true)
+        notes.mode = .read
+        #expect(notes.window?.subtitle == "Ziel")
+        UserDefaults.standard.set(false, forKey: Settings.lineNumbers)
+        NotificationCenter.default.post(name: .settingsChanged, object: nil)
+        #expect(code.numbers == nil && !code.editor.enclosingScrollView!.rulersVisible)
+        view.breakUndoCoalescing()
+        FileChanges.shared.answer = { _ in .alertThirdButtonReturn }
+        defer { FileChanges.shared.answer = nil }
+        #expect(await TextEditors.shared.closeAll())
+        for editor in [code, plain, notes, pack] { editor.close() }
+    }
+
+    /// The tree of a TOML file with comments: switches, new, renamed and deleted entries.
+    @Test func treesCanBeRearranged() async throws {
+        defer { cleanUp(); FileChanges.shared.answer = nil }
+        let url = root.appending(path: "Ziel/server.toml")
+        let start = "# Name des Servers\ntitle = \"Mein Server\"\n\n# Alles zum Netz\n[netz]\n# Welcher Port\n# Range: 1 ~ 65535\nport = 25565\nonline = true # nur geprüfte Spieler\nspieler = [\"Alex\", \"Steve\"]\n\n[welt]\nname = \"Neu\"\ngröße = 1.5\nseit = 2026-12-27\n\n[[mod]]\nid = \"karte\"\nan = true\n\n[[mod]]\nid = \"licht\"\nan = false\n"
+        try Data(start.utf8).write(to: url)
+        #expect(await OwnWindows.show(url, beside: nil))
+        let editor = try #require(TextEditors.shared.open.first { $0.url == url }), window = try #require(editor.window)
+        editor.mode = .read
+        let tree = try #require(editor.tree), view = tree.view
+        try await wait { view.numberOfRows > 10 && view.tableColumns.count == 3 }
+        window.layoutIfNeeded()
+        func cell(_ row: Int, _ column: Int) -> TreeCell? { view.view(atColumn: column, row: row, makeIfNecessary: true) as? TreeCell }
+        func row(_ address: String) -> Int { (0..<view.numberOfRows).first { (view.item(atRow: $0) as? TreeItem).map(tree.address) == address } ?? -1 }
+        func item(_ address: String) throws -> TreeItem { try #require(view.item(atRow: row(address)) as? TreeItem) }
+        #expect(cell(row("title"), 2)?.field.stringValue == "Name des Servers" && cell(row("netz.port"), 2)?.toolTip == "Welcher Port\nRange: 1 ~ 65535" && cell(row("netz.online"), 2)?.field.stringValue == "nur geprüfte Spieler")
+        view.collapseItem(try item("mod[0]"))
+        #expect(cell(row("mod[0]"), 1)?.field.stringValue.hasSuffix("id: karte, an: true") == true)
+        view.selectRowIndexes([row("netz.port")], byExtendingSelection: false)
+        #expect(tree.place.stringValue == "netz.port" && tree.remover.isEnabled)
+        window.displayIfNeeded()
+        snapshot(window.contentView?.superview, "tree-new")
+
+        // One click on the box.
+        let box = try #require(cell(row("netz.online"), 1)?.check)
+        #expect(!box.isHidden && box.state == .on && cell(row("netz.port"), 1)?.check.isHidden == true)
+        box.performClick(nil)
+        #expect(editor.editor.string == start.replacingOccurrences(of: "online = true", with: "online = false") && cell(row("netz.online"), 1)?.check.state == .off)
+        view.undo(nil)
+        try await wait { editor.editor.string == start && cell(row("netz.online"), 1)?.check.state == .on }
+
+        // A new number: first its name, then its value.
+        func type(_ text: String) throws { let typing = try #require(window.firstResponder as? NSTextView); typing.selectAll(nil); typing.insertText(text, replacementRange: typing.selectedRange()); typing.insertNewline(nil) }
+        tree.add(.number, at: try item("netz.port"))
+        #expect(row("netz." + Cove.text("new")) == row("netz.port") + 1)
+        try type("grenze")
+        try await wait { row("netz.grenze") > 0 && window.firstResponder is NSTextView }
+        try type("20")
+        try await wait { window.firstResponder === view }
+        #expect(editor.editor.string == start.replacingOccurrences(of: "port = 25565\n", with: "port = 25565\ngrenze = 20\n"))
+        // Into an open list, and beside a folded group.
+        tree.add(.text, at: try item("netz.spieler"))
+        try type("Kai")
+        #expect(editor.editor.string.contains("[\"Alex\", \"Steve\", \"Kai\"]"))
+        tree.edit(row("welt.name"), name: true)
+        try type("größe")
+        #expect(editor.editor.string.contains("name = \"Neu\""), "the name is taken")
+        try await wait { window.firstResponder === view }
+        tree.edit(row("welt.name"), name: true)
+        try type("titel")
+        #expect(editor.editor.string.contains("titel = \"Neu\"") && row("welt.titel") > 0)
+
+        // Deleting takes the comments along, and folded groups stay folded.
+        tree.delete(try item("netz.port"))
+        let folded = try item("mod[0]")
+        #expect(!editor.editor.string.contains("Range") && row("netz.port") < 0 && !view.isItemExpanded(folded) && view.selectedRow > 0)
+        tree.delete(try item("mod[1]"))
+        #expect(!editor.editor.string.contains("licht") && editor.editor.string.contains("karte"))
+        for _ in 0..<6 { view.undo(nil) }
+        try await wait { editor.editor.string == start && row("netz.port") > 0 }
+        #expect(!editor.hasChanges)
+        editor.close()
+
+        // Without comments there is no column for them.
+        let plain = root.appending(path: "Ziel/a.json")
+        try Data("{\"a\": {\"b\": null}}".utf8).write(to: plain)
+        #expect(await OwnWindows.show(plain, beside: nil))
+        let other = try #require(TextEditors.shared.open.first { $0.url == plain })
+        other.mode = .read
+        try await wait { other.tree?.view.numberOfRows == 2 }
+        #expect(other.tree?.view.tableColumns.count == 2)
+        other.close()
+    }
 }

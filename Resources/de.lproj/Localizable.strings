@@ -33,6 +33,7 @@
 "Actual Size" = "Originalgröße";
 "Add" = "Hinzufügen";
 "Add a file type" = "Dateityp hinzufügen";
+"Add Entry" = "Eintrag hinzufügen";
 "Add Folder" = "Ordner hinzufügen";
 "Add Folder…" = "Ordner hinzufügen …";
 "Add Row Below" = "Zeile darunter einfügen";
@@ -82,6 +83,7 @@
 "Cloud drives have no Trash. Cove can't undo this. Folders are deleted with everything in them." = "Cloud-Laufwerke haben keinen Papierkorb. Cove kann das nicht rückgängig machen. Ordner werden mit ihrem ganzen Inhalt gelöscht.";
 "Cloud drives need rclone." = "Cloud-Laufwerke brauchen rclone.";
 "Colors for code" = "Farben für Code";
+"Comment" = "Kommentar";
 "Compress" = "Komprimieren";
 "Connect" = "Verbinden";
 "Connect Cloud Storage" = "Cloud-Speicher verbinden";
@@ -121,6 +123,7 @@
 "Deep Blue" = "Tiefblau";
 "Default App" = "Standard-App";
 "Delete %@ Rows" = "%@ Zeilen löschen";
+"Delete Entry" = "Eintrag löschen";
 "Delete Permanently" = "Endgültig löschen";
 "Delete Permanently…" = "Endgültig löschen …";
 "Delete Row" = "Zeile löschen";
@@ -184,6 +187,7 @@
 "Go to Folder…" = "Gehe zu Ordner …";
 "Go to a folder or run a command" = "Zu einem Ordner springen oder Befehl ausführen";
 "Graphite" = "Graphit";
+"Group" = "Gruppe";
 "Group %@" = "Gruppe %@";
 "Hard Disk" = "Festplatte";
 "Hide" = "Verstecken";
@@ -222,6 +226,9 @@
 "Light" = "Hell";
 "Like the Mac" = "Wie der Mac";
 "Line %@ can’t be read." = "Zeile %@ ist nicht lesbar.";
+"Line %@ of %@" = "Zeile %@ von %@";
+"Line numbers for code" = "Zeilennummern bei Code";
+"List" = "Liste";
 "Lists what you moved, renamed and deleted since Cove was opened, each with its own undo." = "Listet, was du seit dem Öffnen von Cove bewegt, umbenannt und gelöscht hast. Jeder Schritt lässt sich einzeln widerrufen.";
 "Loading version %@ …" = "Version %@ wird geladen …";
 "Locations" = "Orte";
@@ -243,7 +250,9 @@
 "Move Up" = "Nach oben";
 "Move to Other Pane" = "In anderen Bereich bewegen";
 "Move to Trash" = "In den Papierkorb legen";
+"new" = "neu";
 "Nothing found." = "Nichts gefunden.";
+"Number" = "Zahl";
 "NVMe Drive" = "NVMe-Laufwerk";
 "NVMe drives, SSDs, hard disks, USB sticks and memory cards each look different." = "NVMe-Laufwerke, SSDs, Festplatten, USB-Sticks und Speicherkarten sehen jeweils anders aus.";
 "Name" = "Name";
@@ -272,6 +281,7 @@
 "Nothing is being copied." = "Es wird nichts kopiert.";
 "Now" = "Jetzt";
 "Off" = "Aus";
+"On or Off" = "Ein oder Aus";
 "Only if you already used one in rclone" = "Nur falls du in rclone schon eines benutzt";
 "Open" = "Öffnen";
 "Open All" = "Alle aufklappen";
@@ -391,6 +401,7 @@
 "Start with the table, tree or preview" = "Mit Tabelle, Baum oder Vorschau beginnen";
 "Stop and Quit" = "Abbrechen und beenden";
 "Subfolders Too" = "Auch Unterordner";
+"Switch On or Off" = "Ein- oder ausschalten";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Ausgeschaltet öffnet ein Doppelklick sie im üblichen Programm. „Öffnen mit“ bietet immer beides an.";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Ausgeschaltet ist ein Ort nur verborgen. Nichts wird getrennt oder gelöscht.";
 "Switched off, every file opens as text to edit. The buttons at the top change the view." = "Ausgeschaltet öffnet sich jede Datei als Text zum Bearbeiten. Die Tasten oben wechseln die Ansicht.";

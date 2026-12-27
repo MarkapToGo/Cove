@@ -35,7 +35,8 @@ A new window is as plain as Finder's. Everything else is one shortcut away and s
 - **History:** Everything you moved, renamed or deleted, each with its own undo.
 - **Text and Markdown:** Read and edit them in Cove, with colors for code.
 - **CSV tables:** Sort, search and edit them in Cove. Saving changes only the cells you edited.
-- **Settings files:** JSON, JSON5, SNBT, TOML, INI, plist and `.config` files open as text, or as a tree you can fold, search and edit.
+- **Settings files:** JSON, JSON5, SNBT, TOML, INI, plist and `.config` files open as text, or as a tree you can fold and search. Switch values on and off, add, rename and delete entries, and read the comments beside them. Everything else in the file stays as it is.
+- **Line numbers:** Code shows them beside the text, and the title bar tells the line you are in and how many there are.
 - **SQLite databases:** Look at the tables, sort them and search them. Cove never changes the file.
 - **Fonts:** See every style, try your own text, and install the font with one click.
 - **Quick jump:** Press ⌘K and type part of a folder name or command.

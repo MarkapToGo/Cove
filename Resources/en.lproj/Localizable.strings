@@ -33,6 +33,7 @@
 "Actual Size" = "Actual Size";
 "Add" = "Add";
 "Add a file type" = "Add a file type";
+"Add Entry" = "Add Entry";
 "Add Folder" = "Add Folder";
 "Add Folder…" = "Add Folder…";
 "Add Row Below" = "Add Row Below";
@@ -82,6 +83,7 @@
 "Cloud drives have no Trash. Cove can't undo this. Folders are deleted with everything in them." = "Cloud drives have no Trash. Cove can't undo this. Folders are deleted with everything in them.";
 "Cloud drives need rclone." = "Cloud drives need rclone.";
 "Colors for code" = "Colors for code";
+"Comment" = "Comment";
 "Compress" = "Compress";
 "Connect" = "Connect";
 "Connect Cloud Storage" = "Connect Cloud Storage";
@@ -121,6 +123,7 @@
 "Deep Blue" = "Deep Blue";
 "Default App" = "Default App";
 "Delete %@ Rows" = "Delete %@ Rows";
+"Delete Entry" = "Delete Entry";
 "Delete Permanently" = "Delete Permanently";
 "Delete Permanently…" = "Delete Permanently…";
 "Delete Row" = "Delete Row";
@@ -184,6 +187,7 @@
 "Go to Folder…" = "Go to Folder…";
 "Go to a folder or run a command" = "Go to a folder or run a command";
 "Graphite" = "Graphite";
+"Group" = "Group";
 "Group %@" = "Group %@";
 "Hard Disk" = "Hard Disk";
 "Hide" = "Hide";
@@ -222,6 +226,9 @@
 "Light" = "Light";
 "Like the Mac" = "Like the Mac";
 "Line %@ can’t be read." = "Line %@ can’t be read.";
+"Line %@ of %@" = "Line %@ of %@";
+"Line numbers for code" = "Line numbers for code";
+"List" = "List";
 "Lists what you moved, renamed and deleted since Cove was opened, each with its own undo." = "Lists what you moved, renamed and deleted since Cove was opened, each with its own undo.";
 "Loading version %@ …" = "Loading version %@ …";
 "Locations" = "Locations";
@@ -243,7 +250,9 @@
 "Move Up" = "Move Up";
 "Move to Other Pane" = "Move to Other Pane";
 "Move to Trash" = "Move to Trash";
+"new" = "new";
 "Nothing found." = "Nothing found.";
+"Number" = "Number";
 "NVMe Drive" = "NVMe Drive";
 "NVMe drives, SSDs, hard disks, USB sticks and memory cards each look different." = "NVMe drives, SSDs, hard disks, USB sticks and memory cards each look different.";
 "Name" = "Name";
@@ -272,6 +281,7 @@
 "Nothing is being copied." = "Nothing is being copied.";
 "Now" = "Now";
 "Off" = "Off";
+"On or Off" = "On or Off";
 "Only if you already used one in rclone" = "Only if you already used one in rclone";
 "Open" = "Open";
 "Open All" = "Open All";
@@ -391,6 +401,7 @@
 "Start with the table, tree or preview" = "Start with the table, tree or preview";
 "Stop and Quit" = "Stop and Quit";
 "Subfolders Too" = "Subfolders Too";
+"Switch On or Off" = "Switch On or Off";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Switched off, a double-click opens them in their usual app. “Open With” always offers both.";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Switched off, a place is only hidden. Nothing is disconnected or deleted.";
 "Switched off, every file opens as text to edit. The buttons at the top change the view." = "Switched off, every file opens as text to edit. The buttons at the top change the view.";

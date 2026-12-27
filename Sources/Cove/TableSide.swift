@@ -386,7 +386,7 @@ final class CellsView: NSTableView {
 }
 
 /// One cell. Placed by hand, as there can be thousands on screen.
-final class CellView: NSTableCellView {
+class CellView: NSTableCellView {
     let field = NSTextField(labelWithString: "")
 
     init(_ id: NSUserInterfaceItemIdentifier) {

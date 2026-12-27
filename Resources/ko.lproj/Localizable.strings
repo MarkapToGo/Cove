@@ -33,6 +33,7 @@
 "Actual Size" = "실제 크기";
 "Add" = "추가";
 "Add a file type" = "파일 유형 추가";
+"Add Entry" = "항목 추가";
 "Add Folder" = "폴더 추가";
 "Add Folder…" = "폴더 추가…";
 "Add Row Below" = "아래에 행 추가";
@@ -82,6 +83,7 @@
 "Cloud drives have no Trash. Cove can't undo this. Folders are deleted with everything in them." = "클라우드 드라이브에는 휴지통이 없습니다. 이 작업은 실행 취소할 수 없습니다. 폴더는 안의 모든 항목과 함께 삭제됩니다.";
 "Cloud drives need rclone." = "클라우드 드라이브에는 rclone이 필요합니다.";
 "Colors for code" = "코드 색상";
+"Comment" = "주석";
 "Compress" = "압축";
 "Connect" = "연결";
 "Connect Cloud Storage" = "클라우드 저장 공간 연결";
@@ -121,6 +123,7 @@
 "Deep Blue" = "진한 파란색";
 "Default App" = "기본 앱";
 "Delete %@ Rows" = "%@개 행 삭제";
+"Delete Entry" = "항목 삭제";
 "Delete Permanently" = "영구적으로 삭제";
 "Delete Permanently…" = "영구적으로 삭제…";
 "Delete Row" = "행 삭제";
@@ -184,6 +187,7 @@
 "Go to Folder…" = "폴더로 이동…";
 "Go to a folder or run a command" = "폴더로 이동 또는 명령 실행";
 "Graphite" = "그래파이트";
+"Group" = "그룹";
 "Group %@" = "그룹 %@";
 "Hard Disk" = "하드 디스크";
 "Hide" = "가리기";
@@ -222,6 +226,9 @@
 "Light" = "라이트";
 "Like the Mac" = "Mac과 동일하게";
 "Line %@ can’t be read." = "%@번째 줄을 읽을 수 없습니다.";
+"Line %@ of %@" = "%@행/총 %@행";
+"Line numbers for code" = "코드에 줄 번호 표시";
+"List" = "목록";
 "Lists what you moved, renamed and deleted since Cove was opened, each with its own undo." = "Cove를 연 이후 이동, 이름 변경, 삭제한 항목을 보여 주며 각각 실행 취소할 수 있습니다.";
 "Loading version %@ …" = "버전 %@ 불러오는 중…";
 "Locations" = "위치";
@@ -243,7 +250,9 @@
 "Move Up" = "위로 이동";
 "Move to Other Pane" = "다른 패널로 이동";
 "Move to Trash" = "휴지통으로 이동";
+"new" = "new";
 "Nothing found." = "찾은 항목이 없습니다.";
+"Number" = "숫자";
 "NVMe Drive" = "NVMe 드라이브";
 "NVMe drives, SSDs, hard disks, USB sticks and memory cards each look different." = "NVMe 드라이브, SSD, 하드 디스크, USB 메모리 및 메모리 카드가 각각 다르게 표시됩니다.";
 "Name" = "이름";
@@ -272,6 +281,7 @@
 "Nothing is being copied." = "복사 중인 항목이 없습니다.";
 "Now" = "현재";
 "Off" = "끔";
+"On or Off" = "켬 또는 끔";
 "Only if you already used one in rclone" = "rclone에서 이미 사용한 경우에만";
 "Open" = "열기";
 "Open All" = "모두 펼치기";
@@ -391,6 +401,7 @@
 "Start with the table, tree or preview" = "표, 트리 또는 미리보기로 시작";
 "Stop and Quit" = "중단 및 종료";
 "Subfolders Too" = "하위 폴더 포함";
+"Switch On or Off" = "켜기 또는 끄기";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "끄면 이중 클릭 시 기본 앱에서 열립니다. “다음으로 열기”에서는 항상 둘 다 선택할 수 있습니다.";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "끄면 위치가 숨겨지기만 합니다. 연결이 해제되거나 삭제되지 않습니다.";
 "Switched off, every file opens as text to edit. The buttons at the top change the view." = "끄면 모든 파일이 편집할 수 있는 텍스트로 열립니다. 위쪽 버튼으로 보기를 바꿉니다.";

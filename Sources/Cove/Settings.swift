@@ -16,7 +16,7 @@ enum Settings {
     static let menuIcons = "ShowMenuIcons", shelf = "ShowShelf"
     nonisolated static let diskSpace = "ShowDiskSpace", airDrop = "ShowAirDrop", network = "ShowNetwork", photos = "ShowPhotos", driveIcons = "ShowDriveIcons"
     /// A double-click opens such files in Cove, and not in their app.
-    nonisolated static let textEditor = "TextEditor", markdown = "MarkdownEditor", tables = "TableEditor", trees = "TreeEditor", databases = "DatabaseViewer", fonts = "FontViewer", startsReading = "StartsReading"
+    nonisolated static let textEditor = "TextEditor", markdown = "MarkdownEditor", tables = "TableEditor", trees = "TreeEditor", databases = "DatabaseViewer", fonts = "FontViewer", startsReading = "StartsReading", lineNumbers = "LineNumbers"
     static let folderTree = "FolderTree"
     nonisolated static let drives = "ShowDrives", trash = "ShowTrash"
     /// Off until the user wants it. It makes the sidebar busier.
@@ -350,6 +350,7 @@ struct SettingsView: View {
     @AppStorage(Settings.databases) private var databases = true
     @AppStorage(Settings.fonts) private var fonts = true
     @AppStorage(Settings.startsReading) private var startsReading = false
+    @AppStorage(Settings.lineNumbers) private var lineNumbers = true
     @AppStorage(Settings.cutting) private var cutting = true
     @AppStorage(Settings.appearance) private var look = Settings.Look.dark.rawValue
     @AppStorage(FolderViews.setting) private var remembersViews = true
@@ -443,6 +444,7 @@ struct SettingsView: View {
                     Text(text("Switched off, every file opens as text to edit. The buttons at the top change the view."))
                 }
                 Toggle(text("Colors for code"), isOn: $colorsCode)
+                Toggle(text("Line numbers for code"), isOn: $lineNumbers)
             } header: {
                 Text(text("Files Cove Opens Itself"))
             } footer: {
@@ -606,7 +608,7 @@ struct SettingsView: View {
         .onChange(of: folderSizes) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: history) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: [shelf, diskSpace, driveIcons, recents, folderTree, terminalButton]) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
-        .onChange(of: [remembersViews, colorsCode]) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
+        .onChange(of: [remembersViews, colorsCode, lineNumbers]) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: standardMode) { NotificationCenter.default.post(name: .settingsChanged, object: nil) }
         .onChange(of: look) { Settings.applyLook() }
         .onChange(of: finderClicks) { FinderClicks.shared.update() }

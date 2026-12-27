@@ -33,6 +33,7 @@
 "Actual Size" = "Реальный размер";
 "Add" = "Добавить";
 "Add a file type" = "Добавить тип файла";
+"Add Entry" = "Добавить запись";
 "Add Folder" = "Добавить папку";
 "Add Folder…" = "Добавить папку…";
 "Add Row Below" = "Добавить строку ниже";
@@ -82,6 +83,7 @@
 "Cloud drives have no Trash. Cove can't undo this. Folders are deleted with everything in them." = "У облачных дисков нет Корзины. Cove не сможет отменить это действие. Папки удаляются вместе со всем содержимым.";
 "Cloud drives need rclone." = "Для облачных дисков нужен rclone.";
 "Colors for code" = "Подсветка кода";
+"Comment" = "Комментарий";
 "Compress" = "Сжать";
 "Connect" = "Подключить";
 "Connect Cloud Storage" = "Подключить облачное хранилище";
@@ -121,6 +123,7 @@
 "Deep Blue" = "Тёмно-синий";
 "Default App" = "Приложение по умолчанию";
 "Delete %@ Rows" = "Удалить строки (%@)";
+"Delete Entry" = "Удалить запись";
 "Delete Permanently" = "Удалить навсегда";
 "Delete Permanently…" = "Удалить навсегда…";
 "Delete Row" = "Удалить строку";
@@ -184,6 +187,7 @@
 "Go to Folder…" = "Переход к папке…";
 "Go to a folder or run a command" = "Перейти к папке или выполнить команду";
 "Graphite" = "Графит";
+"Group" = "Группа";
 "Group %@" = "Группа %@";
 "Hard Disk" = "Жёсткий диск";
 "Hide" = "Скрыть";
@@ -222,6 +226,9 @@
 "Light" = "Светлое";
 "Like the Mac" = "Как на Mac";
 "Line %@ can’t be read." = "Не удаётся прочитать строку %@.";
+"Line %@ of %@" = "Строка %@ из %@";
+"Line numbers for code" = "Номера строк в коде";
+"List" = "Список";
 "Lists what you moved, renamed and deleted since Cove was opened, each with its own undo." = "Показывает, что вы переместили, переименовали и удалили с момента открытия Cove. Каждое действие можно отменить отдельно.";
 "Loading version %@ …" = "Загрузка версии %@…";
 "Locations" = "Места";
@@ -243,7 +250,9 @@
 "Move Up" = "Переместить вверх";
 "Move to Other Pane" = "Переместить на другую панель";
 "Move to Trash" = "Переместить в Корзину";
+"new" = "new";
 "Nothing found." = "Ничего не найдено.";
+"Number" = "Число";
 "NVMe Drive" = "Диск NVMe";
 "NVMe drives, SSDs, hard disks, USB sticks and memory cards each look different." = "Диски NVMe, SSD, жёсткие диски, флешки и карты памяти выглядят по-разному.";
 "Name" = "Имя";
@@ -272,6 +281,7 @@
 "Nothing is being copied." = "Ничего не копируется.";
 "Now" = "Сейчас";
 "Off" = "Выкл.";
+"On or Off" = "Вкл. или выкл.";
 "Only if you already used one in rclone" = "Только если вы уже использовали его в rclone";
 "Open" = "Открыть";
 "Open All" = "Развернуть всё";
@@ -391,6 +401,7 @@
 "Start with the table, tree or preview" = "Начинать с таблицы, дерева или просмотра";
 "Stop and Quit" = "Остановить и завершить";
 "Subfolders Too" = "И во вложенных папках";
+"Switch On or Off" = "Включить или выключить";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Если выключено, двойной щелчок открывает их в обычном приложении. В меню «Открыть в приложении» всегда есть оба варианта.";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Выключенное место просто скрыто. Ничего не отключается и не удаляется.";
 "Switched off, every file opens as text to edit. The buttons at the top change the view." = "Если выключено, каждый файл открывается как текст для правки. Кнопки сверху меняют вид.";
