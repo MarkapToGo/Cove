@@ -843,7 +843,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         var seen = Set<String>()
         // Always here, also when a double-click opens another app. Not looked into on cloud drives, where that takes long.
         if !urls.contains(where: CloudDrives.holds), urls.prefix(20).allSatisfy({ OwnWindows.kind(of: $0) != nil }) {
-            let own = NSMenuItem(title: text("Edit in Cove"), action: #selector(editHere(_:)), keyEquivalent: "")
+            let isText = urls.prefix(20).allSatisfy { OwnWindows.kind(of: $0) == .text }
+            let own = NSMenuItem(title: isText ? text("Edit in Cove") : text("Open in Cove"), action: #selector(editHere(_:)), keyEquivalent: "")
             own.target = self
             own.representedObject = urls
             own.showIcon(for: "Edit in Cove")

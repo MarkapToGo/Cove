@@ -16,7 +16,7 @@ enum Settings {
     static let menuIcons = "ShowMenuIcons", shelf = "ShowShelf"
     nonisolated static let diskSpace = "ShowDiskSpace", airDrop = "ShowAirDrop", network = "ShowNetwork", photos = "ShowPhotos", driveIcons = "ShowDriveIcons"
     /// A double-click opens such files in Cove, and not in their app.
-    nonisolated static let textEditor = "TextEditor", markdown = "MarkdownEditor", tables = "TableEditor", trees = "TreeEditor"
+    nonisolated static let textEditor = "TextEditor", markdown = "MarkdownEditor", tables = "TableEditor", trees = "TreeEditor", databases = "DatabaseViewer", fonts = "FontViewer"
     static let folderTree = "FolderTree"
     nonisolated static let drives = "ShowDrives", trash = "ShowTrash"
     /// Off until the user wants it. It makes the sidebar busier.
@@ -331,6 +331,8 @@ struct SettingsView: View {
     @AppStorage(Settings.markdown) private var markdown = true
     @AppStorage(Settings.tables) private var tables = true
     @AppStorage(Settings.trees) private var trees = true
+    @AppStorage(Settings.databases) private var databases = true
+    @AppStorage(Settings.fonts) private var fonts = true
     @AppStorage(Settings.cutting) private var cutting = true
     @AppStorage(Settings.appearance) private var look = Settings.Look.dark.rawValue
     @AppStorage(FolderViews.setting) private var remembersViews = true
@@ -417,9 +419,11 @@ struct SettingsView: View {
                     Text(text("Show settings files as a tree"))
                     Text(text("JSON, JSON5, SNBT, TOML, INI, plist, and .config, .cfg, .conf and .properties files."))
                 }
+                Toggle(text("Open SQLite databases in Cove"), isOn: $databases)
+                Toggle(text("Open fonts in Cove"), isOn: $fonts)
                 Toggle(text("Colors for code"), isOn: $colorsCode)
             } header: {
-                Text(text("Text, Markdown and Tables"))
+                Text(text("Files Cove Opens Itself"))
             } footer: {
                 Text(text("Switched off, a double-click opens them in their usual app. “Open With” always offers both.")).foregroundStyle(.secondary)
             }

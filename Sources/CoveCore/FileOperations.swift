@@ -368,6 +368,9 @@ public struct FileOperations: Sendable {
     /// Puts something from a temporary folder where it was dropped. Never replaces anything.
     public static func handOver(_ item: URL, to place: URL) throws { try FileManager.default.moveItem(at: item, to: place) }
 
+    /// Copies something into a folder that makeTemporaryFolder made. Never replaces anything.
+    static func copyAside(_ item: URL, to place: URL) throws { try FileManager.default.copyItem(at: item, to: place) }
+
     /// Only for what makeTemporaryFolder made.
     public static func discardTemporaryFolder(_ folder: URL) {
         let parent = FileManager.default.temporaryDirectory.appending(path: "Cove", directoryHint: .isDirectory).standardizedFileURL.path

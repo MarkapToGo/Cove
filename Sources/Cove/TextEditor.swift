@@ -101,7 +101,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         bookmark = try? url.bookmarkData()
         isMarkdown = TextFile.isMarkdown(url)
         sheet = TableText.isTable(url) ? TableSide() : nil
-        isFixed = TreeText.isTree(url) && (try? FileHandle(forReadingFrom: url).read(upToCount: 8)).map(TextEditors.isBinaryList) == true
+        isFixed = TreeText.isTree(url) && TextFile.start(url, 8).map(TextEditors.isBinaryList) == true
         tree = TreeText.isTree(url) ? TreeSide(ending: url.pathExtension, isFixed: isFixed) : nil
         mode = !isMarkdown && sheet == nil && (tree == nil || !Settings.shows(Settings.trees)) || file.text.isEmpty ? .edit : .read
         (editorScroll, editor) = Self.textView()

@@ -322,15 +322,14 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     }
 
     /// As text with tabs, which every spreadsheet takes apart again.
+    static func line(_ cells: [String]) -> String {
+        cells.map { $0.contains { $0 == "\t" || $0 == "\"" || $0.isNewline } ? "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : $0 }.joined(separator: "\t")
+    }
+
     @objc func copyRows(_ sender: Any?) {
         let chosen = targets.filter { rows.indices.contains($0) }
         guard !chosen.isEmpty else { return NSSound.beep() }
-        let lines = chosen.map { row in
-            (0..<table.width).map { column in
-                let value = table.value(rows[row], column)
-                return value.contains { $0 == "\t" || $0 == "\"" || $0.isNewline } ? "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : value
-            }.joined(separator: "\t")
-        }
+        let lines = chosen.map { row in Self.line((0..<table.width).map { table.value(rows[row], $0) }) }
         NSPasteboard.forFiles.clearContents()
         NSPasteboard.forFiles.setString(lines.joined(separator: "\n"), forType: .string)
     }

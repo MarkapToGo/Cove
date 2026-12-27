@@ -3,6 +3,16 @@ import UniformTypeIdentifiers
 
 /// The text in a file, together with everything needed to write it back the way it was.
 public struct TextFile: Sendable, Equatable {
+    /// The first bytes of a file, or nil if it can't be read. Blocking.
+    public static func start(_ url: URL, _ count: Int) -> Data? {
+        guard let stream = InputStream(url: url) else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var bytes = [UInt8](repeating: 0, count: count)
+        let read = stream.read(&bytes, maxLength: count)
+        return read > 0 ? Data(bytes.prefix(read)) : nil
+    }
+
     /// Tells whether a file is still the one that was read.
     public struct Stamp: Sendable, Equatable {
         let seconds: Int, nanoseconds: Int, size: Int64

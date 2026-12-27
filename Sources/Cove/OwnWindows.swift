@@ -3,16 +3,20 @@ import CoveCore
 
 /// The files Cove opens in windows of its own. Each kind can be switched off.
 enum OwnWindows {
-    nonisolated enum Kind { case text }
+    nonisolated enum Kind { case text, database, font }
 
     /// What a file could be shown as, whatever the settings say. Blocking.
     nonisolated static func kind(of url: URL) -> Kind? {
+        if FontWindows.isFont(url) { return .font }
+        if Database.isDatabase(url) { return .database }
         if TextFile.isText(url) || TreeText.isTree(url) && isSmall(url) { return .text }
         return nil
     }
 
     /// Whether a double-click opens this file here. Blocking.
     nonisolated static func wants(_ url: URL) -> Bool {
+        if FontWindows.isFont(url) { return Settings.shows(Settings.fonts) }
+        if Settings.shows(Settings.databases), Database.isDatabase(url) { return true }
         if TreeText.isTree(url), Settings.shows(Settings.trees) { return isSmall(url) }
         if TableText.isTable(url) { return Settings.shows(Settings.tables) && TextFile.isText(url) }
         if TextFile.isMarkdown(url) { return Settings.shows(Settings.markdown) && TextFile.isText(url) }
@@ -28,6 +32,8 @@ enum OwnWindows {
     static func show(_ url: URL, beside window: NSWindow?) async -> Bool {
         switch await Background.run({ kind(of: url) }) {
         case .text: await TextEditors.shared.show(url, beside: window)
+        case .database: await DatabaseWindows.shared.show(url, beside: window)
+        case .font: await FontWindows.shared.show(url, beside: window)
         case nil: false
         }
     }

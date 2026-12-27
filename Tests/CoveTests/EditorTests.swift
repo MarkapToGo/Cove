@@ -1,4 +1,5 @@
 import AppKit
+import SQLite3
 import Testing
 @testable import Cove
 @testable import CoveCore
@@ -310,5 +311,93 @@ extension AppTests.PasteTests {
         UserDefaults.standard.set(false, forKey: Settings.textEditor)
         #expect(!OwnWindows.wants(plain.url) && OwnWindows.kind(of: plain.url) == .text)
         UserDefaults.standard.removeObject(forKey: Settings.textEditor)
+    }
+
+    /// A database: its tables, sorting, searching and copying. The file is never written to.
+    @Test func showsDatabases() async throws {
+        defer { cleanUp() }
+        let url = root.appending(path: "Ziel/kunden.db")
+        var handle: OpaquePointer?
+        sqlite3_open(url.path(percentEncoded: false), &handle)
+        sqlite3_exec(handle, "CREATE TABLE Kunden(id INTEGER PRIMARY KEY, Name TEXT, Umsatz REAL, Bild BLOB); INSERT INTO Kunden VALUES (1,'Müller, Anna',1234.5,x'00FF'),(2,'Bäcker',99,NULL),(3,'Zoo',NULL,NULL); CREATE TABLE Zahlen(n); WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<5000) INSERT INTO Zahlen SELECT i FROM c; CREATE TABLE leer(x); CREATE VIEW Große AS SELECT Name FROM Kunden WHERE Umsatz>1000;", nil, nil, nil)
+        sqlite3_close(handle)
+        let before = try Data(contentsOf: url)
+        #expect(OwnWindows.kind(of: url) == .database && !wants(url, without: Settings.databases) && OwnWindows.wants(url))
+        #expect(await OwnWindows.show(url, beside: nil))
+        let shown = try #require(DatabaseWindows.shared.open.first), window = try #require(shown.window)
+        defer { shown.close() }
+        #expect(await OwnWindows.show(url, beside: nil) && DatabaseWindows.shared.open.count == 1)
+        func cell(_ row: Int, _ column: Int) -> String { (shown.view.view(atColumn: column, row: row, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue ?? "–" }
+        try await wait { shown.count == 3 && shown.view.tableColumns.count == 4 }
+        #expect(shown.names.numberOfRows == 4 && shown.view.tableColumns.map(\.title) == ["id", "Name", "Umsatz", "Bild"])
+        #expect(cell(0, 1) == "Müller, Anna" && cell(0, 2) == "1234.5" && cell(1, 3) == "–" && cell(0, 3).contains("2"))
+        window.layoutIfNeeded()
+        snapshot(window.contentView?.superview, "database")
+        snapshot(shown.names, "database-names")
+        let first = shown.names.convert(shown.names.rect(ofRow: 0), to: nil), last = shown.names.convert(shown.names.rect(ofRow: 3), to: nil)
+        #expect(first.maxY <= window.contentLayoutRect.maxY && last.minY > 0 && first.width > 150, "below the title bar and in sight")
+        #expect((shown.names.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue == "Kunden")
+
+        shown.tableView(shown.view, didClick: shown.view.tableColumns[2])
+        try await wait { cell(0, 1) == "Bäcker" }
+        #expect(cell(2, 1) == "Zoo", "nothing comes last")
+        shown.search("anna")
+        try await wait { shown.count == 1 && cell(0, 1) == "Müller, Anna" }
+        #expect(window.subtitle.contains("3"))
+        shown.view.selectRowIndexes([0], byExtendingSelection: false)
+        shown.copyRows(nil)
+        try await wait { NSPasteboard.forFiles.string(forType: .string)?.hasPrefix("1\tMüller, Anna\t1234.5\t") == true }
+        shown.search("gibt es nicht")
+        try await wait { shown.count == 0 }
+
+        // Far down in a longer table: rows are read when they come into view.
+        let numbers = try #require(shown.tables.firstIndex { $0.name == "Zahlen" })
+        shown.names.selectRowIndexes([numbers], byExtendingSelection: false)
+        try await wait { shown.count == 5000 && shown.view.tableColumns.count == 1 }
+        _ = cell(4999, 0)
+        try await wait { cell(4999, 0) == "5000" }
+        #expect(try Data(contentsOf: url) == before)
+
+        // Another program adds a table.
+        sqlite3_open(url.path(percentEncoded: false), &handle)
+        sqlite3_exec(handle, "CREATE TABLE neu(x); INSERT INTO Zahlen VALUES (0);", nil, nil, nil)
+        sqlite3_close(handle)
+        shown.lookForChanges()
+        try await wait { shown.names.numberOfRows == 5 && shown.count == 5001 }
+
+        let fake = root.appending(path: "Ziel/Thumbs.db")
+        try Data("nichts".utf8).write(to: fake)
+        #expect(OwnWindows.kind(of: fake) != .database)
+    }
+
+    /// A font: preview, and installing into a folder of the test.
+    @Test func showsAndInstallsFonts() async throws {
+        let usual = FontWindows.folder
+        defer { cleanUp(); FontWindows.folder = usual }
+        FontWindows.folder = root.appending(path: "Schriften", directoryHint: .isDirectory)
+        let source = URL(filePath: "/System/Library/Fonts/Helvetica.ttc"), url = root.appending(path: "Ziel/Meine.ttc")
+        try FileManager.default.copyItem(at: source, to: url)
+        #expect(OwnWindows.kind(of: url) == .font && OwnWindows.wants(url) && !wants(url, without: Settings.fonts))
+        #expect(await OwnWindows.show(url, beside: nil))
+        let shown = try #require(FontWindows.shared.open.first), window = try #require(shown.window)
+        defer { shown.close() }
+        #expect(shown.sheet.string.contains("ABCDEFG") && shown.sheet.string.contains("ÄÖÜ") && window.subtitle.contains("Helvetica"))
+        window.layoutIfNeeded()
+        snapshot(window.contentView?.superview, "font")
+        shown.choose(1)
+        #expect(window.subtitle.contains("Bold") || window.subtitle != "Helvetica")
+        shown.sample.stringValue = "Käse 漢"
+        shown.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: shown.sample))
+        #expect(shown.sheet.string.contains("Käse") && !shown.sheet.string.contains("漢"), "only signs of this font")
+
+        // Helvetica is there already, so there is nothing to install. The copying itself still works.
+        #expect(shown.isInstalled && !shown.install.isEnabled)
+        await shown.installNow()
+        #expect(FileManager.default.fileExists(atPath: FontWindows.folder.appending(path: "Meine.ttc").path) && FileManager.default.fileExists(atPath: url.path))
+        #expect(FontWindowController.signs(CharacterSet(charactersIn: "b a\u{301}😀")) == ["a", "b", "😀"])
+
+        let fake = root.appending(path: "Ziel/kaputt.ttf")
+        try Data("nichts".utf8).write(to: fake)
+        #expect(await !OwnWindows.show(fake, beside: nil))
     }
 }
