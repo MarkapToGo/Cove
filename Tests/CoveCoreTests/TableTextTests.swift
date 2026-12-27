@@ -131,6 +131,19 @@ struct TableTextTests {
         }
     }
 
+    @Test func closesAnOpenQuote() throws {
+        func after(_ text: String, _ make: (TableText) -> TableText.Change?) throws -> String {
+            let change = try #require(make(TableText(text, separator: ",")))
+            return (text as NSString).replacingCharacters(in: change.range, with: change.text)
+        }
+        // The last cell has no quote at its end. What is added must not become a part of it.
+        #expect(try after("a,b\n1,\"open\n") { $0.addingRow(below: 1) } == "a,b\n1,\"open\n\"\n,")
+        #expect(try after("a,b\n\"open") { $0.changing(1, 1, to: "x") } == "a,b\n\"open\",x")
+        #expect(try after("a\n\"say \"\"") { $0.addingRow(below: 1) } == "a\n\"say \"\"\"\n\n")
+        // One that is closed stays as it is.
+        #expect(try after("a,b\n1,\"x\"") { $0.addingRow(below: 1) } == "a,b\n1,\"x\"\n,")
+    }
+
     @Test func isFast() {
         let text = "Name;Betrag;Ort\n" + (0..<200_000).map { "Kunde \($0);\($0 % 977),50;\"Ort \($0 % 31)\"\n" }.joined()
         let clock = ContinuousClock()

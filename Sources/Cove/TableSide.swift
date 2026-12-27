@@ -352,6 +352,7 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
         guard let place = chosen, rows.indices.contains(place) else { return }
         let row = rows[place]
         guard let new = change({ $0.addingRow(below: row) }) else { return NSSound.beep() }
+        guard new.count == table.count + 1 else { return show(new) }
         table = new
         rows = rows.map { $0 > row ? $0 + 1 : $0 }
         rows.insert(row + 1, at: place + 1)

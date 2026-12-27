@@ -101,8 +101,10 @@ final class FolderChooser: ObservableObject {
 
     func newFolder(window: NSWindow?) async {
         guard let made = await FileChanges.shared.createFolder(in: folder, window: window).first else { return }
+        filter = ""
         await load()
-        selection = [made]
+        // Inside a linked folder, the list names things by their real place.
+        selection = Set(entries.map(\.url).filter { $0.lastPathComponent == made.lastPathComponent })
     }
 }
 

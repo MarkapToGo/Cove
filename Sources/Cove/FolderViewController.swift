@@ -102,6 +102,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     private var renaming: Renaming?
     /// A folder changed while a name was being typed. It is read again afterwards.
     private var missedChanges = false
+    /// Folders that were read for the first time while a name was being typed. Nothing else would read them again.
+    private var missedFolders: [Node] = []
 
     let dropRules = DropRules()
     var draggedURLs: [URL] = []
@@ -792,7 +794,11 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     private func apply(_ items: [FileItem], to node: Node) {
         spinner.stopAnimation(nil)
         // Rebuilding rows would throw away a half-typed name.
-        if renaming != nil { missedChanges = true; return }
+        if renaming != nil {
+            missedChanges = true
+            if node.children == nil { missedFolders.append(node) }
+            return
+        }
         let old = node.children
         if let old, old.count == items.count, zip(old, items).allSatisfy({ $0.item == $1 }) {
             if node === root { finishShowing() }
@@ -1307,6 +1313,9 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         if missedChanges {
             missedChanges = false
             filesChanged()
+            let folders = missedFolders
+            missedFolders = []
+            for node in folders where node.children == nil { read(node) }
         }
     }
 

@@ -60,6 +60,33 @@ extension AppTests.PasteTests {
         try await wait { Tag.of(file) == [red] }
     }
 
+    @Test func foldersReadWhileRenamingAreShown() async throws {
+        defer { cleanUp() }
+        let list = controller.list
+        func escape() { (controller.window?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.cancelOperation(_:))) }
+        controller.go(to: root)
+        try await wait { list.shownRoot.contains { $0.url.lastPathComponent == "Quelle" } }
+        // Unfolded, and another name is typed before its files are there.
+        let source = try #require(list.shownRoot.first { $0.url.lastPathComponent == "Quelle" }), target = try #require(list.shownRoot.first { $0.url.lastPathComponent == "Ziel" })
+        list.outline.expandItem(source)
+        list.outline.selectRowIndexes([list.outline.row(forItem: target)], byExtendingSelection: false)
+        list.renameSelection(nil)
+        try await wait { !source.isReading }
+        escape()
+        try await wait { source.children?.isEmpty == false }
+
+        // A new folder opens its column while its name is typed.
+        list.mode = .columns
+        controller.newFolder(nil)
+        try await wait { controller.window?.firstResponder is NSTextView }
+        let made = try #require(list.columns.columns.last?.node)
+        try await wait { !made.isReading }
+        escape()
+        try await wait { made.children != nil }
+        list.reveal(await FileChanges.shared.transfer([root.appending(path: "Quelle/a.txt")], to: made.url, move: false, window: nil))
+        try await wait { made.children?.count == 1 }
+    }
+
     @Test func columnsOpenOneAfterTheOther() async throws {
         defer { cleanUp(); list.mode = .list; FileChanges.shared.clearHistory() }
         try FileManager.default.createDirectory(at: root.appending(path: "Quelle/Innen"), withIntermediateDirectories: true)
@@ -218,6 +245,14 @@ extension AppTests.PasteTests {
         try await wait { chooser.folder.lastPathComponent == "Quelle" && chooser.entries.isEmpty }
         chooser.goBack()
         try await wait { chooser.entries.count == 3 && !chooser.canGoBack }
+        // A new folder is chosen, also inside a linked folder and while something is searched.
+        let link = root.appending(path: "Verweis", directoryHint: .notDirectory)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appending(path: "Ziel"))
+        let linked = FolderChooser(.folders, title: "", button: "", start: root.appending(path: "Verweis", directoryHint: .isDirectory))
+        await linked.load()
+        linked.filter = "zzz"
+        await linked.newFolder(window: nil)
+        #expect(linked.choice.count == 1 && linked.choice.first?.lastPathComponent == linked.entries.first?.url.lastPathComponent)
         let apps = FolderChooser(.apps, title: "", button: "")
         await apps.load()
         #expect(apps.choice.isEmpty && apps.entries.contains { $0.url.pathExtension == "app" })

@@ -17,6 +17,12 @@ for format in APFS ExFAT; do
     echo "$format:"
     COVE_OTHER_DISK="$work/$format" swift test --filter betweenDisks 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'error:|recorded an issue|Test run with' | cut -c1-300
 done
+hdiutil create -quiet -size 20m -fs "Case-sensitive APFS" -volname COVECASE "$work/case.dmg"
+mkdir "$work/case"
+hdiutil attach -quiet -nobrowse -mountpoint "$work/case" "$work/case.dmg"
+mounted+=("$work/case")
+echo "Upper and lower case:"
+COVE_CASE_DISK="$work/case" swift test --filter renamingEndsWhenANameIsTaken 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'error:|recorded an issue|Test run with' | cut -c1-300
 hdiutil create -quiet -size 20m -fs APFS -volname COVEEJECT "$work/eject.dmg"
 mkdir "$work/eject"
 hdiutil attach -quiet -nobrowse -mountpoint "$work/eject" "$work/eject.dmg"

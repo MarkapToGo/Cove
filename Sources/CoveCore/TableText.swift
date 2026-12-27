@@ -149,7 +149,21 @@ public struct TableText: Sendable {
             return Change(range: NSRange(location: start, length: end - start), text: written(value, quoted: isLost || start < end && units[start] == Self.quote))
         }
         let end = Int(ends[Int(firsts[row + 1]) - 1])
-        return Change(range: NSRange(location: end, length: 0), text: String(repeating: separator, count: column - cells(in: row) + 1) + written(value, quoted: false))
+        return Change(range: NSRange(location: end, length: 0), text: (end == units.count ? missingQuote : "") + String(repeating: separator, count: column - cells(in: row) + 1) + written(value, quoted: false))
+    }
+
+    /// The quote that the very last cell lacks at its end. Without it, whatever is added would become a part of that cell.
+    private var missingQuote: String {
+        guard let start = starts.last.map(Int.init), start < units.count, units[start] == Self.quote else { return "" }
+        var index = start + 1
+        while index < units.count {
+            if units[index] == Self.quote {
+                guard index + 1 < units.count, units[index + 1] == Self.quote else { return "" }
+                index += 1
+            }
+            index += 1
+        }
+        return "\""
     }
 
     /// An empty row below another one.
@@ -160,7 +174,7 @@ public struct TableText: Sendable {
         if next > content { return Change(range: NSRange(location: next, length: 0), text: empty + String(decoding: units[content..<next], as: UTF16.self)) }
         let end = row > 0 ? String(decoding: units[Int(ends[Int(firsts[row]) - 1])..<Int(lines[row])], as: UTF16.self) : "\n"
         // One column: an empty line at the very end would not count as a row.
-        return Change(range: NSRange(location: next, length: 0), text: end + empty + (width == 1 ? end : ""))
+        return Change(range: NSRange(location: next, length: 0), text: missingQuote + end + empty + (width == 1 ? end : ""))
     }
 
     /// Takes rows out, all in one change.

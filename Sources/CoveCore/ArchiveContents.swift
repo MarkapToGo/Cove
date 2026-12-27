@@ -10,6 +10,14 @@ public final class ArchiveItem: Sendable {
         self.path = path; self.size = size; self.date = date; self.isFolder = isFolder; self.children = children
     }
 
+    /// How large they are together. An archive can claim any sizes, also some whose sum is larger than any number.
+    public static func total(_ items: [ArchiveItem]) -> Int64 {
+        items.reduce(0) { sum, item in
+            let (new, isTooLarge) = sum.addingReportingOverflow(item.size ?? 0)
+            return isTooLarge ? .max : new
+        }
+    }
+
     private struct Line { var size: Int64? = nil, date: Date? = nil, isFolder: Bool }
 
     /// Reads the list bsdtar makes in its "mtree" format: one item per line, with unusual letters as numbers.
@@ -44,7 +52,7 @@ public final class ArchiveItem: Sendable {
             (inside[parent] ?? []).map { path in
                 let line = lines[path]!, children = build(path)
                 // A folder is as large as what is in it.
-                let size = line.isFolder ? children.reduce(0) { $0 + ($1.size ?? 0) } : line.size
+                let size = line.isFolder ? Self.total(children) : line.size
                 return ArchiveItem(path: path, size: size, date: line.date, isFolder: line.isFolder, children: children)
             }
             .sorted { $0.isFolder != $1.isFolder ? $0.isFolder : $0.name.localizedStandardCompare($1.name) == .orderedAscending }

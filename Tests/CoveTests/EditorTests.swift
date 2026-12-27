@@ -324,6 +324,12 @@ extension AppTests.PasteTests {
         only.endEditing()
         #expect(one.editor.string == "a\n\"\"" && only.table.count == 2)
 
+        // A cell without its last quote takes the rest of the file. The new row still is one of its own.
+        let (torn, cells) = try await open("offen.csv", "a,b\n1,\"offen")
+        cells.view.selectRowIndexes([cells.rows.count - 1], byExtendingSelection: false)
+        cells.addRow(nil)
+        #expect(torn.editor.string == "a,b\n1,\"offen\"\n," && cells.table.count == 3)
+
         let (two, sheet) = try await open("zwei.csv", "N,O\na,1\nb,2\nc,3\n")
         two.mode = .both
         two.editor.insertText("x,9\n", replacementRange: NSRange(location: 4, length: 0))

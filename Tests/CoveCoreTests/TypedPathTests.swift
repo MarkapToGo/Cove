@@ -30,5 +30,9 @@ struct TypedPathTests {
         #expect(TypedPath.completed(box.url.path + "/dow", in: URL(filePath: "/")) == box.url.path + "/Downloads/")
         #expect(TypedPath.completed(".v", in: box.url) == ".versteckt/")
         #expect(TypedPath.completed("x", in: box.url) == nil)
+        // Through a link, and from inside one.
+        try FileManager.default.createDirectory(at: box.url.appending(path: "Musik/Jazz"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: box.url.appending(path: "Link"), withDestinationURL: box.url.appending(path: "Musik"))
+        #expect(TypedPath.completed("Link/j", in: box.url) == "Link/Jazz/" && TypedPath.completed("j", in: box.url.appending(path: "Link")) == "Jazz/")
     }
 }

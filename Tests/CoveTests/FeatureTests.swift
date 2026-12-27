@@ -75,6 +75,24 @@ extension AppTests.PasteTests {
         #expect(list.searchBar.isHidden)
     }
 
+    /// Such as Downloads that were moved to another disk.
+    @Test func searchInALinkedFolder() async throws {
+        defer { cleanUp() }
+        let link = root.appending(path: "Link", directoryHint: .isDirectory)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appending(path: "Quelle"))
+        try FileManager.default.createDirectory(at: root.appending(path: "Quelle/Innen"), withIntermediateDirectories: false)
+        try Data().write(to: root.appending(path: "Quelle/Innen/tief.txt"))
+        list.mode = .list
+        controller.go(to: link)
+        try await wait { list.allItems.count == 3 }
+        list.filter = ".txt"
+        list.searchesSubfolders = true
+        try await wait { !list.isSearching }
+        #expect(Set(list.shownRoot.map(\.url.lastPathComponent)) == ["a.txt", "b.txt", "tief.txt"])
+        #expect(list.shownRoot.allSatisfy { $0.url.path.hasPrefix(link.path + "/") })
+        #expect(Set((0..<3).compactMap { (list.outline.view(atColumn: list.outline.column(withIdentifier: .init("where")), row: $0, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue }) == ["This Folder", "Innen"])
+    }
+
     /// Typed before a slow folder is there, the search still goes further down.
     @Test func searchBeforeTheFolderIsRead() async throws {
         defer { cleanUp() }

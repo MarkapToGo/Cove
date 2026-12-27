@@ -59,6 +59,12 @@ struct ArchiveContentsTests {
         #expect(items[1].children[0].children[0].path == "b/c/d e.txt" && items[1].size == 3)
     }
 
+    @Test func hugeSizesAreNoCrash() throws {
+        let huge = "type=file size=9000000000000000000\n", items = try ArchiveItem.tree(fromList: "./d/a \(huge)./d/b \(huge)./c \(huge)")
+        #expect(items.map(\.size) == [.max, 9_000_000_000_000_000_000] && ArchiveItem.total(items) == .max)
+        #expect(ArchiveItem.total(items[1...].map(\.self)) == 9_000_000_000_000_000_000 && ArchiveItem.total([]) == 0)
+    }
+
     @Test func endlessFoldersAreNoCrash() throws {
         func list(_ depth: Int) -> String { "./" + Array(repeating: "a", count: depth).joined(separator: "/") + " type=file size=1\n" }
         #expect(try ArchiveItem.tree(fromList: list(200)).count == 1)

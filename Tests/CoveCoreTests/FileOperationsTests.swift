@@ -161,6 +161,31 @@ struct FileOperationsTests {
         #expect(bench.text("Ziel/a 2.txt") == "2")
     }
 
+    /// Most disks take both for the same name. The first one must not end up in the Trash.
+    @Test func replacingKeepsWhatWasPlacedAMomentAgo() throws {
+        let bench = try Workbench()
+        let urls = [try bench.file("eins/foto.jpg", "eins"), try bench.file("zwei/Foto.JPG", "zwei")]
+        try bench.file("ziel/foto.jpg", "alt")
+        let before = bench.snapshot()
+        let outcome = bench.ops.transfer(urls, to: bench.root.appending(path: "ziel"), move: false, choices: [urls[0]: .replace, urls[1]: .replace], copyWord: "Kopie")
+        check(outcome)
+        #expect(bench.text("ziel/foto.jpg") == "eins" && outcome.results.count == 2)
+        #expect(Set(outcome.results.compactMap { try? String(contentsOf: $0, encoding: .utf8) }) == ["eins", "zwei"])
+        checkUndoAndRedo(bench, before: before, outcome)
+    }
+
+    /// Runs when COVE_CASE_DISK names a throwaway disk that tells "A" from "a": scripts/test-other-disks.sh sets one up.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["COVE_CASE_DISK"] != nil), .timeLimit(.minutes(1)))
+    func renamingEndsWhenANameIsTaken() throws {
+        let disk = URL(filePath: ProcessInfo.processInfo.environment["COVE_CASE_DISK"]!)
+        let names = ["a.txt", "A.txt", "x.txt"]
+        for name in names { try Data(name.utf8).write(to: disk.appending(path: name)) }
+        // "A.txt" is none of the files that get new names, so nobody makes room for "x.txt".
+        let outcome = FileOperations().rename([(disk.appending(path: "x.txt"), "A.txt"), (disk.appending(path: "a.txt"), "c.txt")])
+        #expect(outcome.failures.first?.error as? FileOperations.Problem == .nameTaken && outcome.steps.isEmpty)
+        for name in names { #expect(try String(contentsOf: disk.appending(path: name), encoding: .utf8) == name) }
+    }
+
     @Test func foldersCannotGoIntoThemselves() throws {
         let bench = try Workbench()
         try bench.file("Ordner/innen/tief.txt", "tief")

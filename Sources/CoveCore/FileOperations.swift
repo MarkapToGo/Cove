@@ -188,6 +188,7 @@ public struct FileOperations: Sendable {
         }
         guard outcome.failures.isEmpty else { return outcome }
         let results = open.map(\.to)
+        var spares = Set<URL>()
 
         do {
             while !open.isEmpty {
@@ -198,11 +199,14 @@ public struct FileOperations: Sendable {
                     outcome.steps.append(.moved(from: from, to: to))
                 } else {
                     // Only swaps are left. Park one item under a spare name next to it.
-                    let from = open[0].from
+                    // Once each is enough. Whatever is in the way then is none of these items.
+                    guard let index = open.firstIndex(where: { !spares.contains($0.from) }) else { refuse(open[0].from, Problem.nameTaken); throw Problem.nameTaken }
+                    let from = open[index].from
                     let parked = from.deletingLastPathComponent().appending(path: "\(UUID().uuidString.prefix(8)) \(from.lastPathComponent)".prefixed(toBytes: 255))
                     do { try Self.moveWithoutOverwriting(from, to: parked) } catch { refuse(from, error); throw error }
                     outcome.steps.append(.moved(from: from, to: parked))
-                    open[0].from = parked
+                    open[index].from = parked
+                    spares.insert(parked)
                 }
             }
             outcome.results = results
@@ -734,7 +738,9 @@ public struct FileOperations: Sendable {
         var names = Self.names(for: name, isFolder: Self.isPlainFolder(source), copyWord: sameFolder ? copyWord : nil)
         var isReplacing = false
         // An item placed a moment ago by this same operation is never replaced or skipped.
-        let isOwnResult = outcome.results.contains { Self.path($0) == Self.path(target) }
+        // Most disks take "A.txt" and "a.txt" for the same name, so the one on the disk counts.
+        let there = isTaken ? (try? target.resourceValues(forKeys: [.nameKey]))?.name.map { folder.appending(path: $0) } ?? target : target
+        let isOwnResult = outcome.results.contains { Self.path($0) == Self.path(there) }
         if isTaken && !sameFolder && !isOwnResult {
             switch choice {
             case .skip: return

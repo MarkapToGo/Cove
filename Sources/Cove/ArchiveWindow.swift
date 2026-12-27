@@ -161,7 +161,7 @@ final class ArchiveWindowController: NSWindowController, NSWindowDelegate, NSOut
         if isBusy { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
         func files(_ items: [ArchiveItem]) -> Int { items.reduce(0) { $0 + ($1.isFolder ? files($1.children) : 1) } }
         let chosen = top(selected), shown = chosen.isEmpty ? items : chosen
-        let size = shown.reduce(0) { $0 + ($1.size ?? 0) }.formatted(.byteCount(style: .file))
+        let size = ArchiveItem.total(shown).formatted(.byteCount(style: .file))
         status.stringValue = problem ?? (items.isEmpty ? "" : text(chosen.isEmpty ? "Files: %@, unpacked %@" : "Selected files: %@, %@", files(shown).formatted(), size))
         copyButton.isEnabled = !isBusy && !items.isEmpty
         unpackButton.isEnabled = !isBusy && !items.isEmpty
