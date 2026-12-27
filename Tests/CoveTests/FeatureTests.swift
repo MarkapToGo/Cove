@@ -75,6 +75,56 @@ extension AppTests.PasteTests {
         #expect(list.searchBar.isHidden)
     }
 
+    /// Typed before a slow folder is there, the search still goes further down.
+    @Test func searchBeforeTheFolderIsRead() async throws {
+        defer { cleanUp() }
+        list.mode = .list
+        controller.go(to: root)
+        list.filter = ""
+        #expect(list.root.children == nil)
+        list.searchesSubfolders = true
+        list.filter = "a.txt"
+        #expect(list.root.children == nil && list.isSearching)
+        try await wait { list.shownRoot.count == 2 && !list.isSearching && list.root.children != nil }
+        list.endSearch()
+        // Only names: nothing is claimed about a folder that isn't there yet.
+        list.searchesSubfolders = false
+        controller.go(to: root.appending(path: "Ziel"))
+        list.filter = "b"
+        #expect(list.root.children == nil && list.shownRoot.isEmpty)
+        try await wait { list.shownRoot.map(\.url.lastPathComponent) == ["b.txt"] }
+        list.endSearch()
+        #expect(list.shownRoot.count == 2)
+    }
+
+    /// What was unfolded among the results stays up to date, and sorting doesn't search again.
+    @Test func resultsStayUpToDateAndAreSortedInPlace() async throws {
+        defer { cleanUp() }
+        list.mode = .list
+        let deep = root.appending(path: "Quelle/tief/Fund eins"), other = root.appending(path: "Quelle/tief/Fund zwei")
+        for folder in [deep, other] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        try Data(count: 10).write(to: deep.appending(path: "x.txt")); try Data(count: 20).write(to: deep.appending(path: "y.txt")); try Data(count: 3_000_000).write(to: other.appending(path: "z.bin"))
+        controller.go(to: root)
+        try await wait { list.allItems.count == 3 }
+        list.searchesSubfolders = true
+        list.filter = "Fund"
+        try await wait { list.shownRoot.count == 2 && !list.isSearching }
+        let node = try #require(list.shownRoot.first { $0.url.lastPathComponent == "Fund eins" })
+        list.outline.expandItem(node)
+        try await wait { node.children?.count == 2 }
+        await FileChanges.shared.moveToTrash([deep.appending(path: "x.txt")], window: nil)
+        try await wait { node.children?.count == 1 && !list.isSearching }
+        #expect(list.shownRoot.contains { $0 === node } && list.outline.isItemExpanded(node), "stays unfolded with its new date")
+
+        list.outline.sortDescriptors = [NSSortDescriptor(key: "size", ascending: false)]
+        #expect(!list.isSearching, "only sorted")
+        try await wait { list.shownRoot.map(\.url.lastPathComponent) == ["Fund zwei", "Fund eins"] }
+        #expect(!list.isSearching)
+        list.outline.sortDescriptors = [NSSortDescriptor(key: "name", ascending: true)]
+        #expect(list.shownRoot.map(\.url.lastPathComponent) == ["Fund eins", "Fund zwei"] && list.outline.isItemExpanded(node))
+        list.endSearch()
+    }
+
     @Test func rightClickEntries() async throws {
         defer { cleanUp() }
         try await wait { list.allItems.count == 2 }

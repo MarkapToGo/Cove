@@ -182,8 +182,11 @@ final class CloudForm: ObservableObject {
         work = Task {
             do {
                 let drive = try await setUp(source, rclone)
-                setup?.stop()
-                onDone?(drive)
+                // Whoever cancelled gets no drive, even if the last request went through. Its settings are being forgotten.
+                if !Task.isCancelled {
+                    setup?.stop()
+                    onDone?(drive)
+                }
             } catch is RcloneSetup.EncryptionProblem {
                 problem = text("There are already files in this folder, and the password does not fit them.")
             } catch {

@@ -342,7 +342,9 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
 
     var filter = "" {
         didSet {
-            guard filter != oldValue, isViewLoaded, root.children != nil else { return }
+            guard filter != oldValue, isViewLoaded else { return }
+            // Looking further down doesn't have to wait for the list of this folder.
+            guard root.children != nil else { return searchAgain() }
             let selected = selectedNodes(in: mode)
             finishRenaming(cancelled: true)
             startSearch()
@@ -475,7 +477,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         searchResults = searchResults ?? []
         let stop = FileOperations.Cancellation()
         searchStop = stop
-        let folder = root.url, hidden = showsHiddenFiles, matches = NameMatch.filter(filter, tags: Self.tagNames), order = order, shown = root
+        let folder = root.url, hidden = showsHiddenFiles, matches = NameMatch.filter(filter, tags: Self.tagNames), shown = root
         let isDeep = searchesSubfolders, rules = rules, inside = isLookingInside ? TextSearch(filter) : nil
         // Drives below an ordinary folder are not read either.
         let isOnDrive = CloudDrives.holds(folder)
@@ -492,8 +494,10 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             @MainActor func show() {
                 let selected = selectedNodes(in: mode), known = Dictionary((searchResults ?? []).map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
                 foundLines = lines
-                searchResults = order.sorted(items).map { item in
-                    guard let old = known[item.url], old.item == item else { return Node(url: item.url, item: item) }
+                searchResults = order.sorted(items, measured: order.key == .size ? FolderSizes.shared.measured : [:]).map { item in
+                    // An unfolded folder stays that way, also if its date is another one now.
+                    guard let old = known[item.url], old.item?.isFolder == item.isFolder else { return Node(url: item.url, item: item) }
+                    old.item = item
                     return old
                 }
                 showRoot()
@@ -511,7 +515,22 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             guard !stop.isCancelled, root === shown else { return }
             isSearching = false
             if renaming == nil { show() }
+            if order.key == .size { measureAll() }
         }
+    }
+
+    /// Puts what was found into the order chosen now, without searching again.
+    private func sortResults() {
+        guard let old = searchResults else { return }
+        if renaming != nil { missedChanges = true; return }
+        let known = Dictionary(old.map { ($0.url, $0) }, uniquingKeysWith: { first, _ in first })
+        let new = order.sorted(old.compactMap(\.item), measured: order.key == .size ? FolderSizes.shared.measured : [:]).compactMap { known[$0.url] }
+        guard !zip(old, new).allSatisfy({ $0 === $1 }) else { return }
+        let selected = selectedNodes(in: mode)
+        searchResults = new
+        showRoot()
+        select(selected)
+        selectionChanged()
     }
 
     /// The folder of a found item, seen from the folder that is searched.
@@ -659,7 +678,9 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         let node = Node(url: url, item: nil), isOther = url != root.url
         if isOther, isFiltering || showsSearchBar {
             root = node
+            isBeginning = true
             endSearch()
+            isBeginning = false
             // The new folder is not loaded yet, so end the search here.
             startSearch()
             onFilterCleared?()
@@ -737,7 +758,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
 
     /// The folder on screen and every folder unfolded in it.
     private func loadedFolders() -> [Node] {
-        var found = [root], index = 0
+        var found = [root] + (searchResults ?? []).filter { $0.children != nil }, index = 0
         while index < found.count {
             found += (found[index].children ?? []).filter { $0.children != nil }
             index += 1
@@ -807,7 +828,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
 
     private func finishShowing() {
         message.stringValue = root.children?.isEmpty == true ? text("This folder is empty") : isSearching ? text("Searching …") : filter.allSatisfy(\.isWhitespace) ? text("Nothing here fits") : text("Nothing here matches “%@”", filter)
-        message.isHidden = !shownRoot.isEmpty
+        // Nothing can be said about a folder that is still being read.
+        message.isHidden = !shownRoot.isEmpty || root.children == nil && searchResults == nil
         allowButton.isHidden = true
     }
 
@@ -1512,11 +1534,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     private func sortAgain() {
         adoptSortOrder()
         let order = order, shown = root, measured = order.key == .size ? FolderSizes.shared.measured : [:]
-        if order.key == .size {
-            // Sorting needs every size, not just those on screen.
-            for item in allItems { _ = FolderSizes.shared.size(of: item) { [weak self] _ in self?.sortSoon() } }
-        }
-        if searchResults != nil { startSearch() }
+        if order.key == .size { measureAll() }
+        sortResults()
         for node in loadedFolders() {
             guard let items = node.children?.compactMap(\.item) else { continue }
             Task {
@@ -1525,6 +1544,11 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
                 apply(sorted, to: node)
             }
         }
+    }
+
+    /// Sorting needs every size, not just those on screen.
+    private func measureAll() {
+        for item in searchResults?.compactMap(\.item) ?? allItems { _ = FolderSizes.shared.size(of: item) { [weak self] _ in self?.sortSoon() } }
     }
 
     private func adoptSortOrder() {

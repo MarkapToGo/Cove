@@ -242,6 +242,66 @@ extension AppTests.PasteTests {
         #expect(TableSide.letters(0) == "A" && TableSide.letters(25) == "Z" && TableSide.letters(26) == "AA" && TableSide.letters(701) == "ZZ" && TableSide.letters(702) == "AAA")
     }
 
+    /// What is being typed ends up in its own cell, whatever happens to the rows or the file meanwhile.
+    @Test func typingInACellSurvivesOtherChanges() async throws {
+        UserDefaults.standard.set(true, forKey: Settings.startsReading)
+        defer { UserDefaults.standard.removeObject(forKey: Settings.startsReading) }
+        defer { cleanUp(); FileChanges.shared.answer = nil }
+        let url = root.appending(path: "Ziel/liste.csv"), start = "Name,Ort\nAnna,Bonn\nBert,Köln\nCara,Mainz\nDora,Trier\n"
+        try Data(start.utf8).write(to: url)
+        #expect(await TextEditors.shared.show(url, beside: nil))
+        let editor = try #require(TextEditors.shared.open.first { $0.url == url }), sheet = try #require(editor.sheet), window = try #require(editor.window)
+        try await wait { sheet.rows.count == 4 }
+        func type(_ new: String, _ row: Int, _ column: Int) throws {
+            sheet.edit(row, column)
+            let typing = try #require(window.firstResponder as? NSTextView)
+            typing.selectAll(nil)
+            typing.insertText(new, replacementRange: typing.selectedRange())
+        }
+        /// As by a right-click on another row: the row being typed in is not the one that is meant.
+        func delete(_ row: Int) { sheet.view.selectRowIndexes([row], byExtendingSelection: false); sheet.deleteRows(nil) }
+        try type("Dorothea", 3, 0)
+        delete(0)
+        #expect(editor.editor.string == "Name,Ort\nBert,Köln\nCara,Mainz\nDorothea,Trier\n")
+        try await wait { sheet.rows == [1, 2, 3] }
+        try type("Caroline", 1, 0)
+        sheet.view.selectRowIndexes([0], byExtendingSelection: false)
+        sheet.addRow(nil)
+        sheet.endEditing()
+        #expect(editor.editor.string == "Name,Ort\nBert,Köln\n,\nCaroline,Mainz\nDorothea,Trier\n" && sheet.table.value(3, 0) == "Caroline")
+        try type("Berta", 0, 0)
+        sheet.changeTitles(nil)
+        #expect(sheet.table.value(1, 0) == "Berta" && editor.editor.string.contains("Berta,Köln"))
+        #expect(await editor.save())
+
+        // Another program writes while a cell is open. The typed value is a change like any other, so the file is not taken over.
+        try type("Emil", 0, 0)
+        try Data("Neu,Oben\nName,Ort\nBerta,Köln\n".utf8).write(to: url)
+        editor.lookForChanges()
+        try await wait { window.isDocumentEdited }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(editor.editor.string == "Emil,Ort\nBerta,Köln\n,\nCaroline,Mainz\nDorothea,Trier\n")
+        // With nothing typed, the new file is shown.
+        edit(editor, "Name" + editor.editor.string.dropFirst(4))
+        try await wait { !window.isDocumentEdited }
+        sheet.edit(0, 0)
+        editor.lookForChanges()
+        try await wait { sheet.table.count == 3 && editor.editor.string.hasPrefix("Neu,Oben") }
+
+        // The text changes under an open cell: the value goes to its own place in the new text, or nowhere.
+        editor.mode = .both
+        try await wait { sheet.view.numberOfRows == sheet.rows.count }
+        try type("Bernd", sheet.rows.count - 1, 0)
+        editor.editor.insertText("x,y\n", replacementRange: NSRange(location: 0, length: 0))
+        await sheet.read(editor.editor.string)
+        sheet.endEditing()
+        #expect(["x,y\nNeu,Oben\nName,Ort\nBerta,Köln\n", "x,y\nNeu,Oben\nName,Ort\nBernd,Köln\n"].contains(editor.editor.string))
+        #expect((0..<sheet.table.count).map { sheet.table.value($0, 1) } == ["y", "Oben", "Ort", "Köln"])
+        FileChanges.shared.answer = { _ in .alertThirdButtonReturn }
+        #expect(await TextEditors.shared.closeAll())
+        editor.close()
+    }
+
     /// Big ones too, up to the size limit for text.
     @Test func largeTablesAreQuick() async throws {
         UserDefaults.standard.set(true, forKey: Settings.startsReading)
@@ -317,6 +377,16 @@ extension AppTests.PasteTests {
         #expect(tree.view.numberOfRows == 7)
         tree.closeAll(nil)
         #expect(tree.view.numberOfRows == 4)
+
+        // Another program writes while a value is being typed: that counts as a change, and nothing gets mixed up.
+        #expect(await editor.save())
+        let before = editor.editor.string
+        try type("Andere", 1)
+        try Data(("{\n\tneu: 1" + before.dropFirst()).utf8).write(to: url)
+        editor.lookForChanges()
+        try await wait { window.isDocumentEdited }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(editor.editor.string == before.replacingOccurrences(of: "Erste Schritte", with: "Andere"))
 
         // Broken while typing: the line is told, and the tree stays as it was.
         editor.mode = .both

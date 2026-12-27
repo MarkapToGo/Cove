@@ -24,6 +24,10 @@ final class PhotosViewController: NSViewController, Cover, NSCollectionViewDataS
     private let allowButton = NSButton(title: text("Open System Settings"), target: nil, action: nil)
     private let spinner = NSProgressIndicator()
     private static let sizeKey = "PhotoSize"
+    /// How many photos the album has, and how many copies are waiting for their originals.
+    private var total: Int? { didSet { showCount() } }
+    private var copies = 0 { didSet { showCount() } }
+    private func showCount() { count.stringValue = copies > 0 ? text("Getting the originals …") : total.map { $0 == 1 ? text("1 item") : text("%lld items", Int64($0)) } ?? "" }
 
     init(_ source: any PhotoSource) {
         self.source = source
@@ -161,7 +165,7 @@ final class PhotosViewController: NSViewController, Cover, NSCollectionViewDataS
             self.months = months
             grid.reloadData()
             grid.selectionIndexPaths = Set(paths { selected.contains($0.id) })
-            count.stringValue = photos.count == 1 ? text("1 item") : text("%lld items", Int64(photos.count))
+            total = photos.count
             message.stringValue = text("There are no photos here.")
             message.isHidden = !photos.isEmpty
         }
@@ -331,8 +335,7 @@ final class PhotosViewController: NSViewController, Cover, NSCollectionViewDataS
     private func withOriginals(_ use: @escaping ([URL], NSWindow?) async -> Void) {
         let photos = selectedPhotos, window = view.window
         guard !photos.isEmpty else { NSSound.beep(); return }
-        let before = count.stringValue
-        count.stringValue = text("Getting the originals …")
+        copies += 1
         Task {
             do { await use(try await source.originals(of: photos), window) } catch {
                 let alert = NSAlert()
@@ -340,7 +343,7 @@ final class PhotosViewController: NSViewController, Cover, NSCollectionViewDataS
                 alert.informativeText = error.localizedDescription
                 if let window { await alert.beginSheetModal(for: window) }
             }
-            count.stringValue = before
+            copies -= 1
         }
     }
 

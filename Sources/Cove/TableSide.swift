@@ -79,6 +79,9 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     func read(_ source: String) async {
         let new = await Background.run { TableText(source) }
         guard !Task.isCancelled, !isCurrent else { return }
+        // Before this text counts as read: what is being typed belongs to the table as it was.
+        endEditing()
+        guard !Task.isCancelled, !isCurrent else { return }
         isCurrent = true
         show(new)
     }
@@ -258,11 +261,12 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
         now.field.isEditable = false
         now.field.drawsBackground = false
         if value != now.old {
-            let new = change { table in
+            let wasCurrent = isCurrent, new = change { table in
                 // The text may have changed since. Then the cell has to be the same one still.
                 now.row < table.count && table.value(now.row, now.column) == now.old ? table.changing(now.row, now.column, to: value) : nil
             }
-            if let new { adopt(new) } else { NSSound.beep() }
+            // If the text was another one by then, the rows are others too.
+            if let new { if wasCurrent { adopt(new) } else { show(new) } } else { NSSound.beep() }
         }
         now.field.stringValue = Self.shown(table.value(now.row, now.column, longest: 400))
         guard let place = rows.firstIndex(of: now.row) else { return }
@@ -340,7 +344,9 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     }
 
     @objc func addRow(_ sender: Any?) {
-        guard let place = targets.last, rows.indices.contains(place) else { return }
+        let chosen = targets.last
+        endEditing()
+        guard let place = chosen, rows.indices.contains(place) else { return }
         let row = rows[place]
         guard let new = change({ $0.addingRow(below: row) }) else { return NSSound.beep() }
         table = new
@@ -352,13 +358,16 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     }
 
     @objc func deleteRows(_ sender: Any?) {
-        let gone = Set(targets.compactMap { rows.indices.contains($0) ? rows[$0] : nil })
+        let chosen = targets
+        endEditing()
+        let gone = Set(chosen.compactMap { rows.indices.contains($0) ? rows[$0] : nil })
         guard !gone.isEmpty, let new = change({ $0.deleting(IndexSet(gone)) }) else { return NSSound.beep() }
         view.deselectAll(nil)
         show(new)
     }
 
     @objc func changeTitles(_ sender: Any?) {
+        endEditing()
         wantsTitles = !hasTitles
         show(table)
     }

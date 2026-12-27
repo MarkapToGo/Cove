@@ -34,6 +34,9 @@ final class CloudDrives {
 
     private(set) var connecting: Set<String> = [] { didSet { NotificationCenter.default.post(name: Self.changed, object: nil) } }
 
+    /// Cove is about to quit.
+    private var isEnding = false
+
     private nonisolated static let key = "CloudDrives"
     nonisolated static var saved: [Drive] {
         get { (UserDefaults.standard.array(forKey: key) as? [[String: String]] ?? []).compactMap { entry in entry["name"].map { Drive(name: $0, isEncrypted: entry["type"] == "crypt", service: entry["service"] ?? "") } } }
@@ -60,7 +63,7 @@ final class CloudDrives {
         switch result {
         case .success(let folder): return folder
         case .failure(let error):
-            if quietly { return nil }
+            if quietly || isEnding { return nil }
             await show(text("“%@” could not be connected.", name), error.localizedDescription, window)
             return nil
         }
@@ -76,7 +79,12 @@ final class CloudDrives {
     /// If files are still being uploaded then, the drives stay connected so that rclone can finish. So does a drive in use.
     func disconnectAll() async {
         guard !Settings.runsCloudInBackground, let rclone = Self.rclone else { return }
-        let names = Self.saved.map(\.name).filter(rclone.isConnected)
+        isEnding = true
+        defer { isEnding = false }
+        // One that is just being connected would otherwise be there after Cove is gone.
+        let late = connecting
+        for _ in 0..<200 where !connecting.isDisjoint(with: late) { try? await Task.sleep(for: .milliseconds(50)) }
+        let names = late.union(Self.saved.map(\.name)).filter(rclone.isConnected)
         guard !names.isEmpty else { return }
         var isDone = false
         Task { await Background.run {
@@ -89,9 +97,10 @@ final class CloudDrives {
         for _ in 0..<200 where !isDone { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
+    /// Also while one is still being connected.
     var hasConnected: Bool {
         guard let rclone = Self.rclone else { return false }
-        return Self.saved.contains { rclone.isConnected($0.name) }
+        return !connecting.isEmpty || Self.saved.contains { rclone.isConnected($0.name) }
     }
 
     /// Takes a drive out of the sidebar. One that is still connected would go on where nobody sees it, so it is disconnected first.

@@ -457,7 +457,11 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
             await followFile()
             let url = url, old = stamp
             guard !hasChanges, let new = TextFile.Stamp(url), new != old else { return }
-            guard let fresh = await Background.run({ TextEditors.read(url) }), !hasChanges else { return }
+            // A cell still being edited is a change too.
+            side?.endEditing()
+            guard !hasChanges, let fresh = await Background.run({ TextEditors.read(url) }) else { return }
+            side?.endEditing()
+            guard !hasChanges else { return }
             let selection = editor.selectedRange()
             file = fresh
             stamp = new

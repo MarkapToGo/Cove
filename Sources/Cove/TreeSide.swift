@@ -168,6 +168,8 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
     func read(_ source: String) async {
         let ending = ending, (new, hasNotes) = await Background.run { let new = TreeText(source, ending: ending); return (new, new.hasNotes()) }
         guard !Task.isCancelled, !isCurrent else { return }
+        // Before this text counts as read: what is being typed belongs to the tree as it was.
+        endEditing()
         isCurrent = true
         showNotes(hasNotes || view.tableColumns.count > 2 && new.badLine != nil)
         badLine = new.badLine

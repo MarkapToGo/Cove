@@ -9,6 +9,8 @@ import Testing
 @MainActor private final class PretendPhotos: PhotoSource {
     var onChange: (() -> Void)?
     var isAllowed = true
+    /// Copies wait until this is over.
+    var delay = Duration.zero
     let all: [Photo]
     init(_ count: Int) {
         all = (0..<count).map { Photo(id: "p\($0)", date: Date(timeIntervalSince1970: 1_790_000_000 - Double($0) * 86_400 * 3), seconds: $0 % 7 == 3 ? 75 : 0, isVideo: $0 % 7 == 3, isFavorite: $0 % 5 == 0) }
@@ -29,6 +31,7 @@ import Testing
     func fileName(of photo: Photo) -> String { photo.id + ".jpg" }
     func write(_ photo: Photo, to url: URL) async throws { try Data(photo.id.utf8).write(to: url) }
     func originals(of photos: [Photo]) async throws -> [URL] {
+        try await Task.sleep(for: delay)
         let folder = try FileOperations.makeTemporaryFolder()
         return try photos.map { let url = folder.appending(path: fileName(of: $0)); try Data($0.id.utf8).write(to: url); return url }
     }
@@ -365,6 +368,32 @@ extension AppTests {
             try await wait { names() == ["Alt"] }
         }
 
+        /// Cancelled at any moment, also right at the end: there is never a drive without its settings.
+        @Test(.enabled(if: Rclone.find() != nil)) func cancellingAtTheEndGivesNoDrive() async throws {
+            let root = FileManager.default.temporaryDirectory.appending(path: "CoveLate-\(UUID().uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let config = root.appending(path: "rclone.conf")
+            try Data().write(to: config)
+            let rclone = Rclone(tool: try #require(Rclone.find()), config: config, drives: root.appending(path: "Drives"))
+            for step in 0..<12 {
+                let form = CloudForm(rclone)
+                form.choose(.service(CloudService(id: "da", title: "Da", symbol: "cloud", type: "alias", values: ["remote": root.path], fields: [])))
+                form.name = "Da \(step)"
+                var done: [CloudDrives.Drive?] = [], isCancelled = false, late = false
+                form.onDone = { if isCancelled, $0 != nil { late = true }; done.append($0) }
+                form.start()
+                // The settings stand in the file, and the last question is on its way.
+                for _ in 0..<400 where done.isEmpty && (try? String(contentsOf: config, encoding: .utf8))?.contains("Da \(step)") != true { try await Task.sleep(for: .milliseconds(5)) }
+                try await Task.sleep(for: .milliseconds(step))
+                guard done.isEmpty else { continue }
+                isCancelled = true
+                form.cancel()
+                try await Task.sleep(for: .milliseconds(100))
+                #expect(!late && done == [nil])
+            }
+        }
+
         /// Every window hears of changes in the photo library and knows the photos it shows.
         @Test func photosOfTwoWindows() {
             let one = BrowserWindowController(folder: .homeDirectory), other = BrowserWindowController(folder: .homeDirectory)
@@ -412,6 +441,14 @@ extension AppTests {
             await drives.disconnectAll()
             #expect(!rclone.isConnected("Dauer"))
             #expect((try? String(contentsOf: cloud.appending(path: "spaet.txt"), encoding: .utf8)) == "eben noch")
+
+            // Quitting while it is still being connected leaves nothing behind either.
+            let late = Task { await drives.connect("Dauer", window: nil) }
+            try await wait { drives.connecting.contains("Dauer") }
+            #expect(drives.hasConnected)
+            await drives.disconnectAll()
+            _ = await late.value
+            #expect(!rclone.isConnected("Dauer") && !drives.hasConnected)
 
             // Removing a connected drive disconnects it. Whoever says no keeps both.
             defer { FileChanges.shared.answer = nil }
@@ -562,6 +599,27 @@ extension AppTests {
             photos.loadViewIfNeeded()
             photos.load()
             try await wait { fields(in: photos.view).contains { $0.stringValue == Cove.text("Cove may not see your photos yet. Allow it under Privacy & Security, Photos.") && !$0.isHidden } }
+        }
+
+        /// Two copies at once, and another album in between: in the end the real number stands there.
+        @Test func photoCountAfterCopies() async throws {
+            let source = PretendPhotos(60), photos = PhotosViewController(source)
+            photos.loadViewIfNeeded()
+            photos.load()
+            func says(_ words: String) -> Bool { fields(in: photos.view).contains { $0.stringValue == words } }
+            let waiting = Cove.text("Getting the originals …")
+            try await wait { says(Cove.text("%lld items", Int64(60))) }
+            photos.grid.selectionIndexPaths = [IndexPath(item: 0, section: 0)]
+            source.delay = .milliseconds(150)
+            photos.copy(nil)
+            source.delay = .milliseconds(400)
+            photos.copy(nil)
+            #expect(says(waiting))
+            photos.choose(Album(id: "f", title: "", kind: .favorites))
+            try await wait { photos.months.flatMap(\.photos).count == 12 }
+            #expect(says(waiting))
+            try await wait { !says(waiting) }
+            #expect(says(Cove.text("%lld items", Int64(12))))
         }
 
         @Test func largeLibraryIsSortedIntoMonthsQuickly() {
