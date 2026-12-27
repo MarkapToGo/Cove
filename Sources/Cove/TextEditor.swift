@@ -117,6 +117,8 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
         window.delegate = self
 
         editor.string = file.text
+        // macOS leaves the cursor at the end, so the first words typed would land there.
+        editor.setSelectedRange(NSRange(location: 0, length: 0))
         editor.delegate = self
         editor.allowsUndo = true
         editor.isRichText = false
@@ -471,10 +473,13 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
             bookmark = try? url.bookmarkData()
             editor.breakUndoCoalescing()
             editor.string = fresh.text
+            // Setting the text tells no one, so its lines are counted here.
+            lines = LineIndex(fresh.text)
             color()
             // The old steps belong to the old text. In this one they would change the wrong places.
             history.removeAllActions()
             editor.setSelectedRange(NSRange(location: min(selection.location, (fresh.text as NSString).length), length: 0))
+            showLine()
             if mode != .edit || checks { render() }
         }
     }

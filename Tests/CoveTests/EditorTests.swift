@@ -738,6 +738,12 @@ extension AppTests.PasteTests {
         // Letters and notes have none, but still tell the line.
         let plain = try await open("brief.txt", "eins\nzwei"), notes = try await open("n.md", "# a\n\nb"), pack = try await open("p.mcmeta", "{\n}")
         #expect(plain.numbers == nil && notes.numbers == nil && pack.numbers != nil && plain.window?.subtitle.contains("2") == true)
+        #expect(plain.editor.selectedRange().location == 0 && pack.editor.selectedRange().location == 0)
+        // Another program writes more lines into an open file.
+        try Data(("{\n" + String(repeating: "\n", count: 40) + "}").utf8).write(to: pack.url)
+        pack.lookForChanges()
+        try await wait { pack.editor.string.count > 40 }
+        #expect(pack.numbers?.index.count == 42 && pack.window?.subtitle.contains(Cove.text("Line %@ of %@", "1", "42")) == true)
         notes.mode = .read
         #expect(notes.window?.subtitle == "Ziel")
         UserDefaults.standard.set(false, forKey: Settings.lineNumbers)
