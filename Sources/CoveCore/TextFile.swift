@@ -65,7 +65,8 @@ public struct TextFile: Sendable, Equatable {
 
     /// The bytes for the file. Signs the old encoding does not know turn the file into UTF-8.
     public mutating func data() -> Data {
-        let full = hasWindowsLines ? text.replacingOccurrences(of: "\n", with: "\r\n") : text
+        // Pasted text can have such line ends already.
+        let full = hasWindowsLines ? text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n") : text
         if let body = full.data(using: encoding) { return mark + body }
         encoding = .utf8
         mark = Data()

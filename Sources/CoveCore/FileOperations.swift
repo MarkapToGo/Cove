@@ -341,7 +341,7 @@ public struct FileOperations: Sendable {
         try process.run()
         let list = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        let items = ArchiveItem.tree(fromList: String(decoding: list, as: UTF8.self))
+        let items = try ArchiveItem.tree(fromList: String(decoding: list, as: UTF8.self))
         guard process.terminationStatus == 0 || !items.isEmpty else { throw Problem.archiveUnreadable }
         return items
     }
@@ -357,7 +357,8 @@ public struct FileOperations: Sendable {
             passOnQuarantine(from: archive, to: folder)
             let items = paths.map { folder.appending(path: $0) }
             guard items.allSatisfy(exists) else { throw Problem.archiveUnreadable }
-            if forLooking { for item in items { chmod(path(item), 0o444) } }
+            // Only the item itself: a link may lead to a file of the user.
+            if forLooking { for item in items { lchmod(path(item), 0o444) } }
             return items
         } catch {
             discardTemporaryFolder(folder)
@@ -406,10 +407,10 @@ public struct FileOperations: Sendable {
 
     /// Links come last, so nothing is ever written through one. Every file has to be new.
     private static func unpackAtOnce(_ zip: ZipFile, quarantine: [UInt8], to folder: URL, _ cancellation: Cancellation) throws {
-        let root = path(folder).hasSuffix("/") ? path(folder) : path(folder) + "/", isExtra = { (name: String) in name.hasPrefix("__MACOSX/") }
+        let root = path(folder).hasSuffix("/") ? path(folder) : path(folder) + "/", isExtra = { (name: String) in name.utf8.starts(with: "__MACOSX/".utf8) }
         var folders = Set<String>()
         for entry in zip.entries {
-            var parts = entry.name.split(separator: "/")
+            var parts = ZipFile.parts(entry.name)
             if !entry.isFolder { parts.removeLast() }
             while !parts.isEmpty, folders.insert(parts.joined(separator: "/")).inserted { parts.removeLast() }
         }
@@ -452,6 +453,29 @@ public struct FileOperations: Sendable {
         if let problem = state.withLock({ $0.problem }) { throw problem }
         if cancellation.waitOrStop() { throw CancellationError() }
 
+        // Finder keeps tags and the like in files of their own. They go back to where they belong.
+        // This comes before the links, so that no way leads out of the folder yet.
+        var extras: [String: String] = [:]
+        for entry in zip.entries where isExtra(entry.name) && !entry.isFolder && !entry.isLink {
+            let parts = ZipFile.parts(entry.name).dropFirst()
+            guard let last = parts.last, last.utf8.starts(with: "._".utf8) else { continue }
+            let name = String(decoding: last.utf8.dropFirst(2), as: UTF8.self)
+            guard !["", ".", ".."].contains(name) else { continue }
+            extras[(parts.dropLast() + [name]).joined(separator: "/")] = entry.name
+        }
+        func putBack(_ extra: String, to owner: String) {
+            let owner = root + owner
+            var info = stat()
+            guard lstat(owner, &info) == 0 else { return }
+            let mode = info.st_mode & 0o777, times = [info.st_atimespec, info.st_mtimespec]
+            if mode & 0o200 == 0 { lchmod(owner, mode | 0o200) }
+            copyfile(root + extra, owner, nil, copyfile_flags_t(COPYFILE_UNPACK | COPYFILE_XATTR | COPYFILE_ACL | COPYFILE_NOFOLLOW))
+            if !quarantine.isEmpty { setxattr(owner, "com.apple.quarantine", quarantine, quarantine.count, 0, XATTR_NOFOLLOW) }
+            lchmod(owner, mode)
+            utimensat(AT_FDCWD, owner, times, AT_SYMLINK_NOFOLLOW)
+        }
+        for (owner, extra) in extras { putBack(extra, to: owner) }
+
         let buffers = ZipFile.Buffers()
         for entry in zip.entries where entry.isLink {
             guard entry.size < Int(PATH_MAX) else { throw ZipFile.Unusual() }
@@ -459,20 +483,8 @@ public struct FileOperations: Sendable {
             try zip.unpack(entry, buffers) { target += $0 }
             guard symlink(String(decoding: target, as: UTF8.self), root + entry.name) == 0 else { throw ZipFile.Unusual() }
             if !quarantine.isEmpty { setxattr(root + entry.name, "com.apple.quarantine", quarantine, quarantine.count, 0, XATTR_NOFOLLOW) }
-        }
-        // Finder keeps tags and the like in files of their own. They go back to where they belong.
-        for entry in zip.entries where isExtra(entry.name) && !entry.isFolder {
-            let parts = entry.name.dropFirst("__MACOSX/".count).split(separator: "/")
-            guard let last = parts.last, last.hasPrefix("._") else { continue }
-            let owner = root + (parts.dropLast() + [last.dropFirst(2)]).joined(separator: "/")
-            var info = stat()
-            guard lstat(owner, &info) == 0 else { continue }
-            let mode = info.st_mode & 0o777, times = [info.st_atimespec, info.st_mtimespec]
-            if mode & 0o200 == 0 { lchmod(owner, mode | 0o200) }
-            copyfile(root + entry.name, owner, nil, copyfile_flags_t(COPYFILE_UNPACK | COPYFILE_XATTR | COPYFILE_ACL | COPYFILE_NOFOLLOW))
-            if !quarantine.isEmpty { setxattr(owner, "com.apple.quarantine", quarantine, quarantine.count, 0, XATTR_NOFOLLOW) }
-            lchmod(owner, mode)
-            utimensat(AT_FDCWD, owner, times, AT_SYMLINK_NOFOLLOW)
+            // A link stands in a real folder, and only the link itself is touched.
+            if let extra = extras[entry.name] { putBack(extra, to: entry.name) }
         }
         if folders.contains("__MACOSX") { try discardAside(folder.appending(path: "__MACOSX", directoryHint: .isDirectory), beside: folder) }
         // Folders last, from the inside out: filling them changes their date, and some may be read-only.
@@ -514,7 +526,17 @@ public struct FileOperations: Sendable {
     private static func passOnQuarantine(from archive: URL, to folder: URL) {
         let value = quarantine(of: archive)
         guard !value.isEmpty, let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return }
-        for case let item as URL in walk { setxattr(path(item), "com.apple.quarantine", value, value.count, 0, XATTR_NOFOLLOW) }
+        for case let item as URL in walk {
+            let path = path(item)
+            func mark() -> Bool { setxattr(path, "com.apple.quarantine", value, value.count, 0, XATTR_NOFOLLOW) == 0 }
+            guard !mark(), let info = info(item) else { continue }
+            // Read-only things take no mark, so they are opened for a moment.
+            lchflags(path, info.st_flags & ~UInt32(UF_IMMUTABLE | UF_APPEND))
+            lchmod(path, info.st_mode & 0o7777 | 0o200)
+            _ = mark()
+            lchmod(path, info.st_mode & 0o7777)
+            lchflags(path, info.st_flags)
+        }
     }
 
     /// Empty if the file didn't come from the internet.
@@ -839,7 +861,24 @@ public struct FileOperations: Sendable {
     /// The only thing deleted on this Mac: Cove's own unfinished copy, recognised by its name.
     private static func discardPartialCopy(_ url: URL) {
         guard url.lastPathComponent.hasPrefix(partialPrefix), exists(url) else { return }
-        try? FileManager.default.removeItem(at: url)
+        func isRemoved() -> Bool { (try? FileManager.default.removeItem(at: url)) != nil }
+        if isRemoved() { return }
+        // Locked files and closed folders were copied as such. In this copy nobody needs that any more.
+        guard let start = strdup(path(url)) else { return }
+        defer { free(start) }
+        var paths: [UnsafeMutablePointer<CChar>?] = [start, nil]
+        guard let walk = fts_open(&paths, FTS_PHYSICAL | FTS_XDEV | FTS_NOCHDIR, nil) else { return }
+        let nothing = acl_init(1)
+        while let entry = fts_read(walk) {
+            let kind = Int32(entry.pointee.fts_info)
+            guard kind != FTS_DP, let place = entry.pointee.fts_accpath else { continue }
+            if let flags = entry.pointee.fts_statp?.pointee.st_flags, flags & UInt32(UF_IMMUTABLE | UF_APPEND) != 0 { lchflags(place, flags & ~UInt32(UF_IMMUTABLE | UF_APPEND)) }
+            if let nothing { acl_set_link_np(place, ACL_TYPE_EXTENDED, nothing) }
+            if kind == FTS_D { lchmod(place, 0o700) }
+        }
+        if let nothing { acl_free(UnsafeMutableRawPointer(nothing)) }
+        fts_close(walk)
+        _ = isRemoved()
     }
 
     // MARK: Moving without overwriting
@@ -859,11 +898,17 @@ public struct FileOperations: Sendable {
 
     static func moveWithoutOverwriting(_ source: URL, to target: URL) throws {
         // A locked file refuses to be moved. Cove's own fresh copy may be unlocked for a moment.
+        // So does a read-only folder that goes to another one, like one just unpacked.
         var info = stat()
-        let isLockedCopy = source.lastPathComponent.hasPrefix(partialPrefix)
-            && lstat(path(source), &info) == 0 && info.st_flags & UInt32(UF_IMMUTABLE) != 0
-        if isLockedCopy { lchflags(path(source), info.st_flags & ~UInt32(UF_IMMUTABLE)) }
-        defer { if isLockedCopy { lchflags(path(exists(source) ? source : target), info.st_flags) } }
+        let isOwn = (source.lastPathComponent.hasPrefix(partialPrefix) || source.deletingLastPathComponent().lastPathComponent.hasPrefix(partialPrefix)) && lstat(path(source), &info) == 0
+        let isLocked = isOwn && info.st_flags & UInt32(UF_IMMUTABLE) != 0, isClosed = isOwn && info.st_mode & S_IFMT == S_IFDIR && info.st_mode & 0o200 == 0
+        if isLocked { lchflags(path(source), info.st_flags & ~UInt32(UF_IMMUTABLE)) }
+        if isClosed { lchmod(path(source), info.st_mode & 0o7777 | 0o200) }
+        defer {
+            let place = path(exists(source) ? source : target)
+            if isClosed { lchmod(place, info.st_mode & 0o7777) }
+            if isLocked { lchflags(place, info.st_flags) }
+        }
 
         if renamex_np(path(source), path(target), UInt32(RENAME_EXCL)) == 0 { return }
         let code = errno

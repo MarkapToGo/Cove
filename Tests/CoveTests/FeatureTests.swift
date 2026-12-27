@@ -25,7 +25,7 @@ extension AppTests.PasteTests {
         controller.go(to: root)
         try await wait { list.allItems.count == 3 }
         try await wait { cell("Quelle", "size")?.textField?.stringValue.contains("5") == true }
-        #expect(FolderSizes.shared.measured.first { $0.key.hasSuffix("Quelle") }?.value == 5_000_006)
+        #expect(FolderSizes.shared.measured.first { $0.key.contains(root.lastPathComponent) && $0.key.hasSuffix("Quelle") }?.value == 5_000_006)
         // Sorted by size, the measured folder comes first.
         list.outline.sortDescriptors = [NSSortDescriptor(key: "size", ascending: false)]
         try await wait { list.allItems.first?.name == "Quelle" }

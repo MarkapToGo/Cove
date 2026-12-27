@@ -52,11 +52,71 @@ struct ArchiveContentsTests {
         FileOperations.discardTemporaryFolder(looked.deletingLastPathComponent())
     }
 
-    @Test func notesOfFinderAreLeftOut() {
+    @Test func notesOfFinderAreLeftOut() throws {
         let list = "#mtree\n./a time=1.5 type=dir\n./a/._x time=1.0 type=file size=9\n./__MACOSX/a/._x type=file size=9\nb/c/d\\040e.txt type=file size=3\n"
-        let items = ArchiveItem.tree(fromList: list)
+        let items = try ArchiveItem.tree(fromList: list)
         #expect(items.map(\.path) == ["a", "b"] && items[0].children.isEmpty)
         #expect(items[1].children[0].children[0].path == "b/c/d e.txt" && items[1].size == 3)
+    }
+
+    @Test func endlessFoldersAreNoCrash() throws {
+        func list(_ depth: Int) -> String { "./" + Array(repeating: "a", count: depth).joined(separator: "/") + " type=file size=1\n" }
+        #expect(try ArchiveItem.tree(fromList: list(200)).count == 1)
+        #expect(throws: FileOperations.Problem.archiveUnreadable) { try ArchiveItem.tree(fromList: list(30_000)) }
+    }
+
+    private func tar(_ name: String, _ inside: [String]) throws -> URL {
+        let archive = root.appending(path: name), process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/bsdtar")
+        process.arguments = ["-cf", archive.path, "-C", root.appending(path: "Quelle").path] + inside
+        try process.run(); process.waitUntilExit()
+        return archive
+    }
+    private func mode(_ path: String) -> mode_t { var info = stat(); return lstat(root.appending(path: path).path, &info) == 0 ? info.st_mode & 0o777 : 0 }
+
+    @Test func lookingAtALinkLeavesTheFileAlone() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write("mein.txt", "mein")
+        chmod(root.appending(path: "mein.txt").path, 0o644)
+        try FileManager.default.createDirectory(at: root.appending(path: "Quelle"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: root.appending(path: "Quelle/link.txt"), withDestinationURL: root.appending(path: "mein.txt"))
+        let looked = try FileOperations.takeOut(["link.txt"], from: tar("x.tar", ["link.txt"]), forLooking: true)[0]
+        FileOperations.discardTemporaryFolder(looked.deletingLastPathComponent())
+        #expect(mode("mein.txt") == 0o644)
+    }
+
+    /// Read-only programs from the internet still count as such, and read-only folders come out.
+    @Test func readOnlyThingsUnpack() throws {
+        defer { chmod(root.appending(path: "Ordner").path, 0o755); try? FileManager.default.removeItem(at: root) }
+        try write("Quelle/Ordner/programm", "#!/bin/sh\n")
+        try write("Quelle/Ordner/text", "x")
+        let folder = root.appending(path: "Quelle/Ordner").path
+        chmod(folder + "/programm", 0o555); chmod(folder, 0o555)
+        let archive = try tar("x.tar", ["Ordner"])
+        chmod(folder, 0o755)
+        let mark = "0081;00000000;Probe;"
+        setxattr(archive.path, "com.apple.quarantine", mark, mark.utf8.count, 0, 0)
+        let result = FileOperations().extract([archive])
+        #expect(result.failures.isEmpty && result.results.map(\.lastPathComponent) == ["Ordner"], "\(result.failures)")
+        #expect(mode("Ordner") == 0o555 && mode("Ordner/programm") == 0o555, "permissions stay")
+        for name in ["Ordner", "Ordner/programm", "Ordner/text"] { #expect(getxattr(root.appending(path: name).path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW) > 0, "\(name)") }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["Ordner", "Quelle", "x.tar"])
+    }
+
+    /// Locked files, closed folders and Apple's "can't be deleted" rule in Cove's own leftovers.
+    @Test func leftoversAlwaysGo() throws {
+        let folder = try FileOperations.makeTemporaryFolder(), inside = folder.appending(path: "zu/tief"), name = "gesperrt-\(UUID().uuidString)", files = FileManager.default
+        try files.createDirectory(at: inside, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: inside.appending(path: name))
+        try files.setAttributes([.immutable: true], ofItemAtPath: inside.appending(path: name).path)
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/chmod")
+        process.arguments = ["+a", "everyone deny delete", inside.path]
+        try process.run(); process.waitUntilExit()
+        chmod(inside.path, 0o555); chmod(folder.appending(path: "zu").path, 0o500)
+        FileOperations.discardTemporaryFolder(folder)
+        let left = files.enumerator(atPath: folder.deletingLastPathComponent().path)?.compactMap { $0 as? String }.filter { $0.hasSuffix(name) }
+        #expect(left == [])
     }
 
     @Test func whatIsNoArchiveFails() throws {

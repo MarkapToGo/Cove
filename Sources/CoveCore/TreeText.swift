@@ -44,7 +44,7 @@ public struct TreeText: Sendable {
         let sign = start < units.count ? units[start] : 0
         var format: Format = Self.lists.contains(ending) ? .plist : Self.strict.contains(ending) ? .json : Self.relaxed.contains(ending) ? .relaxed : ending == "toml" ? .toml : .lines
         if format == .lines, sign == 60 { format = .xml } else if format == .lines, sign == 123 { format = .relaxed }
-        var reader = TreeReader(units, format, isMany: ["jsonl", "ndjson"].contains(ending))
+        var reader = TreeReader(units, format, isMany: ["jsonl", "ndjson"].contains(ending), goesOn: ending == "properties")
         reader.read()
         self.format = format
         entries = reader.entries
@@ -126,6 +126,8 @@ public struct TreeText: Sendable {
             // The rest of the line, just as it is.
             guard !value.contains(where: \.isNewline), value.trimmingCharacters(in: .whitespaces) == value else { return nil }
             if let quote = Self.quote(old) { return value.contains(quote) ? nil : "\(quote)\(value)\(quote)" }
+            // A single backslash at the end would take the next line along.
+            if ending == "properties", value.reversed().prefix(while: { $0 == "\\" }).count % 2 == 1 { return nil }
             return value
         case .json, .relaxed, .toml:
             switch kind {
@@ -241,13 +243,17 @@ public struct TreeText: Sendable {
 /// Finds the entries. Stops at the first place that makes no sense.
 struct TreeReader {
     let units: [UInt16], format: TreeText.Format, isMany: Bool
+    /// A backslash at the end of a line goes on in the next one. Elsewhere it is just the end of a path.
+    let goesOn: Bool
     var entries: [TreeText.Entry] = [.init(kind: .object, name: -1 ..< -1, value: 0..<0)]
     var bad: Int?
     private var at = 0
     /// Threads in the background have little room. No real file goes this deep.
     private static let deepest = 120
+    /// The same for "a.b.c": every part is a level.
+    private static let longestName = 40
 
-    init(_ units: [UInt16], _ format: TreeText.Format, isMany: Bool) { self.units = units; self.format = format; self.isMany = isMany }
+    init(_ units: [UInt16], _ format: TreeText.Format, isMany: Bool, goesOn: Bool = false) { self.units = units; self.format = format; self.isMany = isMany; self.goesOn = goesOn }
 
     mutating func read() {
         if units.first == 0xFEFF { at = 1 }
@@ -475,7 +481,7 @@ struct TreeReader {
                 let depth = isMany ? 2 : 1
                 let (a, b) = trimmed(start + depth, end - depth)
                 var path = names(a, b)
-                guard let last = path.last else { at = start; throw Unreadable() }
+                guard let last = path.last, path.count <= Self.longestName else { at = start; throw Unreadable() }
                 if isMany {
                     path.removeLast()
                     let (parent, base) = enter(path, from: 0, "")
@@ -496,6 +502,7 @@ struct TreeReader {
                 // name {   or, in Forge's files, S:name <
                 var (a, b) = trimmed(start, end - 1)
                 while b > a, [58, 61].contains(units[b - 1]) { (a, b) = trimmed(a, b - 1) }
+                guard open.count < Self.deepest else { at = start; throw Unreadable() }
                 let isList = units[end - 1] == 60
                 a = withoutKind(a, b)
                 open.append((add(isList ? .list : .object, range(a, b), range(start, end), to: parent), isList))
@@ -514,7 +521,7 @@ struct TreeReader {
             }
             if format == .toml {
                 var path = names(a, b)
-                guard let name = path.popLast() else { at = start; throw Unreadable() }
+                guard path.count <= Self.longestName, let name = path.popLast() else { at = start; throw Unreadable() }
                 let holder = path.isEmpty ? parent : enter(path, from: parent, sectionPath).0
                 at = valueStart
                 while sign() == 32 || sign() == 9 { at += 1 }
@@ -530,7 +537,7 @@ struct TreeReader {
             var (from, to) = trimmed(valueStart, end)
             // A backslash at the end goes on in the next line.
             goOn()
-            while to > from, units[to - 1] == 92, !isEnd, (to - from) % 2 == 1 || units[max(from, to - 2)] != 92 {
+            while goesOn, to > from, units[to - 1] == 92, !isEnd, (to - from) % 2 == 1 || units[max(from, to - 2)] != 92 {
                 let next = at
                 skipLine()
                 to = max(trimmed(next, at).1, next)

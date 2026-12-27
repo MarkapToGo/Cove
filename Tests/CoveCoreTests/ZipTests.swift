@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import zlib
 @testable import CoveCore
 
 /// Zip files unpacked by Cove must look exactly like those unpacked by Apple's tool.
@@ -89,7 +90,62 @@ struct ZipTests {
     }
 
     @Test func namesStayInside() {
-        for name in ["../x", "a/../../x", "/x", "a//b", "", "a\\b", "./a", ".."] { #expect(!ZipFile.isHarmless(name), "\(name)") }
-        for name in ["a", "a/", "a/b..c", "...", "-rf"] { #expect(ZipFile.isHarmless(name), "\(name)") }
+        for name in ["../x", "a/../../x", "/x", "a//b", "", "a\\b", "./a", "..", "../\u{301}x", "a/../\u{301}x", "../\u{301}", "\u{600}/../x"] { #expect(!ZipFile.isHarmless(name), "\(name)") }
+        for name in ["a", "a/", "a/b..c", "...", "-rf", "e\u{301}/x"] { #expect(ZipFile.isHarmless(name), "\(name)") }
+    }
+
+    /// Writes a Zip with exactly these names, which no usual tool would do.
+    private func craft(_ name: String, _ entries: [(name: String, mode: mode_t, content: Data)], extra: [UInt8] = []) throws -> URL {
+        func bytes(_ value: Int, _ width: Int) -> [UInt8] { (0..<width).map { UInt8(truncatingIfNeeded: value >> (8 * $0)) } }
+        var file: [UInt8] = [], list: [UInt8] = []
+        for entry in entries {
+            let name = Array(entry.name.utf8), content = Array(entry.content), sum = Int(crc32(0, content, UInt32(content.count))), offset = file.count
+            let middle = bytes(0, 2) + bytes(0x21, 4) + bytes(sum, 4) + bytes(content.count, 4) + bytes(content.count, 4) + bytes(name.count, 2)
+            file += bytes(0x0403_4b50, 4) + bytes(20, 2) + bytes(0x800, 2) + middle + bytes(0, 2) + name + content
+            list += bytes(0x0201_4b50, 4) + [20, 3] + bytes(20, 2) + bytes(0x800, 2) + middle + bytes(extra.count, 2) + bytes(0, 6) + bytes(Int(entry.mode) << 16, 4) + bytes(offset, 4) + name + extra
+        }
+        let start = file.count
+        file += list + bytes(0x0605_4b50, 4) + bytes(0, 4) + bytes(entries.count, 2) + bytes(entries.count, 2) + bytes(list.count, 4) + bytes(start, 4) + bytes(0, 2)
+        try FileManager.default.createDirectory(at: root.appending(path: "in"), withIntermediateDirectories: true)
+        let url = root.appending(path: "in/" + name)
+        try Data(file).write(to: url)
+        return url
+    }
+
+    /// Prepared archives must not reach anything outside.
+    @Test func craftedOnesTouchNothingOutside() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let plain = try craft("gut.zip", [("a.txt", S_IFREG | 0o644, Data("a".utf8))])
+        #expect(try ZipFile(plain).entries.map(\.name) == ["a.txt"], "the test makes real archives")
+        let up = try craft("hoch.zip", [("a.txt", S_IFREG | 0o644, Data("a".utf8)), ("../../\u{301}x", S_IFREG | 0o644, Data("x".utf8))])
+        #expect(throws: ZipFile.Unusual.self) { _ = try ZipFile(up) }
+        _ = FileOperations().extract([up])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["in"])
+
+        // Finder's extras for a file behind a link, and for the folder around.
+        let outside = root.appending(path: "draussen/brief.txt"), model = root.appending(path: "muster"), packed = root.appending(path: "gepackt")
+        try FileManager.default.createDirectory(at: outside.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for url in [outside, model] { try Data("mein".utf8).write(to: url) }
+        setxattr(model.path, "de.probe", "wert", 4, 0, 0)
+        #expect(copyfile(model.path, packed.path, nil, copyfile_flags_t(COPYFILE_PACK | COPYFILE_XATTR)) == 0)
+        let extras = try Data(contentsOf: packed)
+        let link = try craft("link.zip", [
+            ("drin/a", S_IFLNK | 0o755, Data(outside.deletingLastPathComponent().path.utf8)), ("drin/b.txt", S_IFREG | 0o644, Data("b".utf8)),
+            ("__MACOSX/drin/a/._brief.txt", S_IFREG | 0o644, extras), ("__MACOSX/._..", S_IFREG | 0o644, extras), ("__MACOSX/drin/._b.txt", S_IFREG | 0o644, extras), ("__MACOSX/drin/._a", S_IFREG | 0o644, extras),
+        ])
+        let result = FileOperations().extract([link])
+        #expect(result.failures.isEmpty && result.results.map(\.lastPathComponent) == ["drin"])
+        func has(_ path: String) -> Bool { getxattr(root.appending(path: path).path, "de.probe", nil, 0, 0, XATTR_NOFOLLOW) == 4 }
+        #expect(has("in/drin/b.txt") && has("in/drin/a"), "what belongs to the archive keeps its extras")
+        #expect(!has("draussen/brief.txt") && !has("draussen") && !has("in") && !has("in/drin"))
+    }
+
+    @Test func aDateCutShortIsNoCrash() throws {
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = try craft("kurz.zip", [("a.txt", S_IFREG | 0o644, Data("a".utf8))], extra: [0x55, 0x54, 5, 0])
+        // Whatever comes out, it must not end the program. The number after the field belongs to the end of the archive.
+        _ = try? ZipFile(url)
+        _ = FileOperations().extract([url])
+        #expect(FileManager.default.fileExists(atPath: url.path))
     }
 }

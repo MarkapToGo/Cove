@@ -94,16 +94,25 @@ final class CloudDrives {
         return Self.saved.contains { rclone.isConnected($0.name) }
     }
 
-    func disconnect(_ name: String, window: NSWindow?) async {
+    /// Takes a drive out of the sidebar. One that is still connected would go on where nobody sees it, so it is disconnected first.
+    func remove(_ name: String, window: NSWindow?) async {
+        while connecting.contains(name) { try? await Task.sleep(for: .milliseconds(100)) }
+        if let rclone = Self.rclone, rclone.isConnected(name), await !disconnect(name, window: window) { return }
+        Self.saved.removeAll { $0.name == name }
+    }
+
+    /// False if it stays connected.
+    @discardableResult func disconnect(_ name: String, window: NSWindow?) async -> Bool {
         guard let rclone = Self.rclone, await FileChanges.shared.confirm(
             text("Disconnect “%@”?", name), text("Your files stay in the cloud. Changes that are still being uploaded continue the next time you connect it."),
             yes: text("Disconnect"), no: text("Cancel"), window: window
-        ) else { return }
+        ) else { return false }
         let problem = await Background.run { () -> String? in
             do { try rclone.disconnect(name); return nil } catch { return error.localizedDescription }
         }
         if let problem { await show(text("“%@” could not be disconnected.", name), problem, window) }
         NotificationCenter.default.post(name: Self.changed, object: nil)
+        return problem == nil
     }
 
     private func show(_ title: String, _ details: String, _ window: NSWindow?) async {

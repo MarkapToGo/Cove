@@ -47,6 +47,11 @@ struct TreeTextTests {
         #expect(all("; note\n[Main]\nname = Cove \n path=C:\\x\n[Two]\nflag\n[Main]\nlater=1", "ini") == "{Main: {name: Cove, path: C:\\x, later: 1}, Two: {flag: }}")
         #expect(all("# x\na.b=1\nurl: http\\://x\nlong=one,\\\n  two\nempty=\n", "properties") == "{a.b: 1, url: http\\://x, long: one,\\\n  two, empty: }")
         #expect(all("# Forge\ngeneral {\n    # comment\n    B:on=true\n    S:list <\n        one\n        two\n     >\n    \"my part\" {\n        I:n=3\n    }\n}\n", "cfg") == "{general: {on: true, list: [one, two], my part: {n: 3}}}")
+        #expect(all("dir=C:\\Games\\\nlang=de", "ini") == "{dir: C:\\Games\\, lang: de}" && change("dir=C:\\Games\\\nlang=de", "ini", ["dir"], to: "D:\\") == "dir=D:\\\nlang=de")
+        #expect(change("a=1\nb=2", "properties", ["a"], to: "x\\") == nil && change("a=1\nb=2", "properties", ["a"], to: "x\\\\") == "a=x\\\\\nb=2")
+        let deep = 50_000
+        #expect(TreeText(String(repeating: "a {\n", count: deep) + String(repeating: "}\n", count: deep), ending: "conf").badLine == 121)
+        #expect(TreeText(Array(repeating: "a", count: deep).joined(separator: ".") + " = 1", ending: "toml").badLine == 1 && TreeText("[" + Array(repeating: "a", count: deep).joined(separator: ".") + "]", ending: "toml").badLine == 1)
         #expect(all("Host nas\n  Port 22\nserver {\n listen 80;\n}", "conf") == "{Host: nas, Port: 22, server: {listen: 80}}")
         #expect(all("general {\nx=1", "cfg") == "bad 2")
         #expect(all("{\"a\": 1}", "config") == "{a: 1}" && all("// first\n{\"a\": 1}", "config") == "{a: 1}" && all("<c><a k=\"v\">1</a></c>", "config") == "{c: {a: {k: v, 1}}}")

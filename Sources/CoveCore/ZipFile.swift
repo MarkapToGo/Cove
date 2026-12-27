@@ -13,7 +13,7 @@ final class ZipFile: Sendable {
         /// Type and permissions, 0 if the archive doesn't say.
         let mode: mode_t
         let date: Date?
-        var isFolder: Bool { name.hasSuffix("/") }
+        var isFolder: Bool { name.utf8.last == 47 }
         var isLink: Bool { mode & S_IFMT == S_IFLNK }
     }
 
@@ -86,18 +86,23 @@ final class ZipFile: Sendable {
         return entries
     }
 
-    /// Names must stay inside the folder they are unpacked into.
+    /// Names must stay inside the folder they are unpacked into. Looks at the bytes, as the system does:
+    /// to Swift, a slash with an accent on it is another letter.
     static func isHarmless(_ name: String) -> Bool {
-        guard !name.isEmpty, !name.hasPrefix("/"), !name.contains("\\"), !name.utf8.contains(0) else { return false }
-        let parts = name.split(separator: "/", omittingEmptySubsequences: false)
-        return parts.enumerated().allSatisfy { index, part in part.isEmpty ? index == parts.count - 1 && index > 0 : part != "." && part != ".." }
+        let bytes = Array(name.utf8)
+        guard let first = bytes.first, first != 47, !bytes.contains(92), !bytes.contains(0) else { return false }
+        let parts = bytes.split(separator: 47, omittingEmptySubsequences: false)
+        return parts.enumerated().allSatisfy { index, part in part.isEmpty ? index == parts.count - 1 && index > 0 : part != [46] && part != [46, 46] }
     }
+
+    /// The names of the folders on the way, and the last one.
+    static func parts(_ name: String) -> [String] { name.utf8.split(separator: 47).map { String(decoding: $0, as: UTF8.self) } }
 
     private static func unixDate(_ list: [UInt8], _ start: Int, _ length: Int, _ number: ([UInt8], Int, Int) throws -> Int) throws -> Date? {
         var at = start
         while at + 4 <= start + length {
             let kind = try number(list, at, 2), size = try number(list, at + 2, 2)
-            if kind == 0x5455, size >= 5, list[at + 4] & 1 == 1 { return Date(timeIntervalSince1970: Double(Int32(truncatingIfNeeded: try number(list, at + 5, 4)))) }
+            if kind == 0x5455, size >= 5, try number(list, at + 4, 1) & 1 == 1 { return Date(timeIntervalSince1970: Double(Int32(truncatingIfNeeded: try number(list, at + 5, 4)))) }
             if kind == 0x5855, size >= 8 { return Date(timeIntervalSince1970: Double(Int32(truncatingIfNeeded: try number(list, at + 8, 4)))) }
             at += 4 + size
         }

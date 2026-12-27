@@ -133,8 +133,10 @@ public struct TableText: Sendable {
     // MARK: Changes
 
     private func written(_ value: String, quoted: Bool) -> String {
-        let needsQuotes = quoted || value.contains { $0 == separator || $0 == "\"" || $0.isNewline } || value.first?.isWhitespace == true || value.last?.isWhitespace == true
-        return needsQuotes ? "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : value
+        // Sign by sign, as reading does: with an accent on it, a comma is another letter to Swift.
+        let signs = separator.unicodeScalars
+        let needsQuotes = quoted || value.contains(where: \.isNewline) || value.unicodeScalars.contains { signs.contains($0) || $0 == "\"" || $0 == "\n" || $0 == "\r" } || value.first?.isWhitespace == true || value.last?.isWhitespace == true
+        return needsQuotes ? "\"" + value.replacingOccurrences(of: "\"", with: "\"\"", options: .literal) + "\"" : value
     }
 
     /// A new value for one cell. Rows that are too short are filled up.

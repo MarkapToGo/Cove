@@ -128,7 +128,19 @@ final class CloudForm: ObservableObject {
     private var setup: RcloneSetup?
     private var work: Task<Void, Never>?
     /// The storage below the encryption, set up but not finished. A second try goes on from here.
-    private var pending: String?
+    /// Only for the same service with the same entries: otherwise the files would land in another account.
+    private var pending: (name: String, service: String, entered: [String: String])?
+    private var cleaning: Task<Void, Never>?
+    private func dropPending() {
+        guard let old = pending, let setup else { return }
+        pending = nil
+        // This rclone may still remember where the old name led. The next one starts afresh.
+        self.setup = nil
+        cleaning = Task { await setup.forget(old.name); setup.stop() }
+    }
+    private var entered: [String: String] { values.compactMapValues { $0.isEmpty ? nil : $0.trimmingCharacters(in: .newlines) } }
+    /// Whether the storage of a try before can be used again.
+    private var fitsPending: Bool { if case .service(let service) = source, isEncrypted, let pending { pending.service == service.id && pending.entered == entered } else { false } }
 
     init(_ rclone: Rclone? = CloudDrives.rclone) { self.rclone = rclone }
 
@@ -163,7 +175,7 @@ final class CloudForm: ObservableObject {
     func start() {
         guard missing == nil, step == .ready, let source, let rclone else { return }
         problem = nil
-        let signsIn = if case .service(let service) = source { service.fields.isEmpty && pending == nil } else { false }
+        let signsIn = if case .service(let service) = source { service.fields.isEmpty && !fitsPending } else { false }
         step = signsIn ? .signingIn : .working
         work = Task {
             do {
@@ -180,6 +192,8 @@ final class CloudForm: ObservableObject {
     }
 
     private func setUp(_ source: Source, _ rclone: Rclone) async throws -> CloudDrives.Drive {
+        if !fitsPending { dropPending() }
+        await cleaning?.value
         if case .existing(let remote) = source, !isEncrypted { return .init(name: remote.name, isEncrypted: remote.isEncrypted, service: remote.isEncrypted ? "" : remote.type) }
         let setup: RcloneSetup
         if let running = self.setup { setup = running } else { setup = try await RcloneSetup(rclone); self.setup = setup }
@@ -190,13 +204,13 @@ final class CloudForm: ObservableObject {
         switch source {
         case .existing(let remote): base = remote.name
         case .service(let service):
-            if let pending { base = pending } else {
+            if let pending { base = pending.name } else {
                 // With encryption, the storage itself stays in the background.
                 base = isEncrypted ? "\(name)-\(service.type)" : name
-                let entered = values.compactMapValues { $0.isEmpty ? nil : $0.trimmingCharacters(in: .newlines) }
+                let entered = entered
                 try await setup.add(base, type: service.type, service.values.merging(entered) { $1 })
                 do { _ = try await setup.count(base + ":") } catch { await setup.forget(base); throw error }
-                if isEncrypted { pending = base }
+                if isEncrypted { pending = (base, service.id, entered) }
             }
         }
         step = .working
@@ -214,9 +228,10 @@ final class CloudForm: ObservableObject {
         let setup = setup, pending = pending, rclone = rclone
         self.setup = nil
         Task {
+            await cleaning?.value
             setup?.stop()
             guard let pending, let rclone, let last = try? await RcloneSetup(rclone) else { return }
-            await last.forget(pending)
+            await last.forget(pending.name)
             last.stop()
         }
         onDone?(nil)

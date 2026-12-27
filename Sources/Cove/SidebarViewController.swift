@@ -487,7 +487,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
 
     @objc private func removePlace(_ sender: NSMenuItem) {
         guard let place = sender.representedObject as? Place else { return }
-        if case .cloudDrive(let name, _) = place.info.kind { CloudDrives.saved.removeAll { $0.name == name }; return }
+        if case .cloudDrive(let name, _) = place.info.kind { Task { await CloudDrives.shared.remove(name, window: view.window) }; return }
         if case .search(let id) = place.info.kind { Settings.searches.removeAll { $0.id == id }; return }
         if place.info.kind == .recent { RecentFolders.forget(place.info.url); loadPlaces(); return }
         Settings.favorites.removeAll { $0.path == place.info.url.path }

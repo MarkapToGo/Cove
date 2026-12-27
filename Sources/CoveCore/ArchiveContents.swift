@@ -13,7 +13,8 @@ public final class ArchiveItem: Sendable {
     private struct Line { var size: Int64? = nil, date: Date? = nil, isFolder: Bool }
 
     /// Reads the list bsdtar makes in its "mtree" format: one item per line, with unusual letters as numbers.
-    static func tree(fromList list: String) -> [ArchiveItem] {
+    /// Folders in folders without end would need more room than a thread has, so that is an error. No real archive goes this deep.
+    static func tree(fromList list: String) throws -> [ArchiveItem] {
         var lines: [String: Line] = [:], inside: [String: [String]] = [:]
         for line in list.split(separator: "\n") where !line.hasPrefix("#") && !line.hasPrefix("/set") {
             var words = line.split(separator: " ")
@@ -21,6 +22,7 @@ public final class ArchiveItem: Sendable {
             let parts = plain(words.removeFirst()).split(separator: "/").filter { $0 != "." }
             // Finder's own notes are not for reading.
             guard let last = parts.last, parts.first != "__MACOSX", !last.hasPrefix("._") else { continue }
+            guard parts.count <= 200 else { throw FileOperations.Problem.archiveUnreadable }
             var item = Line(isFolder: false)
             for word in words {
                 if word == "type=dir" { item.isFolder = true }

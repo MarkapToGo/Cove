@@ -70,6 +70,43 @@ extension AppTests.PasteTests {
         #expect(await !TextEditors.shared.show(root.appending(path: "gibt es nicht"), beside: nil))
     }
 
+    /// Typing on after changing one's mind about quitting, saving twice, and undo after a change from outside.
+    @Test func textsStaySafe() async throws {
+        defer { cleanUp(); FileChanges.shared.answer = nil }
+        let one = root.appending(path: "Ziel/a.txt"), two = root.appending(path: "Ziel/zwei.txt")
+        try Data("zwei".utf8).write(to: two)
+        #expect(await TextEditors.shared.show(one, beside: nil))
+        #expect(await TextEditors.shared.show(two, beside: nil))
+        let first = try #require(TextEditors.shared.open.first { $0.url == one }), second = try #require(TextEditors.shared.open.first { $0.url == two })
+        edit(first, "eins neu"); edit(second, "zwei neu")
+        var asked = 0
+        FileChanges.shared.answer = { _ in asked += 1; return asked == 1 ? .alertThirdButtonReturn : .alertSecondButtonReturn }
+        #expect(await !TextEditors.shared.closeAll())
+        #expect(asked == 2 && first.hasChanges && first.window?.isDocumentEdited == true, "what was given up counts again")
+        #expect(await first.save())
+        #expect(text("Ziel/a.txt") == "eins neu")
+
+        // The second save waits for the first one and has nothing left to do.
+        asked = 0
+        edit(first, "eins ganz neu")
+        let saves = [Task { await first.save() }, Task { await first.save() }]
+        for save in saves { #expect(await save.value) }
+        #expect(asked == 0 && text("Ziel/a.txt") == "eins ganz neu")
+
+        try Data("von außen und länger".utf8).write(to: one)
+        first.lookForChanges()
+        try await wait { first.editor.string == "von außen und länger" }
+        #expect(first.editor.undoManager?.canUndo == false)
+        first.editor.undoManager?.undo()
+        #expect(first.editor.string == "von außen und länger")
+        edit(first, "danach")
+        first.editor.undoManager?.undo()
+        #expect(first.editor.string == "von außen und länger", "new steps can be undone")
+        FileChanges.shared.answer = { _ in .alertThirdButtonReturn }
+        for editor in [first, second] { editor.close() }
+        #expect(TextEditors.shared.open.isEmpty)
+    }
+
     @Test func markdownReadsAndEdits() async throws {
         UserDefaults.standard.set(true, forKey: Settings.startsReading)
         defer { UserDefaults.standard.removeObject(forKey: Settings.startsReading) }
@@ -365,6 +402,12 @@ extension AppTests.PasteTests {
         try await wait { shown.count == 5000 && shown.view.tableColumns.count == 1 }
         _ = cell(4999, 0)
         try await wait { cell(4999, 0) == "5000" }
+        // Scrolling on while a search that finds little is still running.
+        shown.search("4999")
+        _ = cell(4500, 0)
+        try await wait { shown.count == 1 && cell(0, 0) == "4999" }
+        shown.search("")
+        try await wait { shown.count == 5000 }
         #expect(try Data(contentsOf: url) == before)
 
         // Another program adds a table.

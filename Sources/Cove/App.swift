@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 text("Cove is still working on your files."), text("Quitting stops it. Finished items stay where they are."),
                 yes: text("Stop and Quit"), no: text("Continue"), window: nil
             )
-            guard quit else { Updater.shared.stayed(); NSApp.reply(toApplicationShouldTerminate: false); return }
+            guard quit else { TextEditors.shared.stayed(); Updater.shared.stayed(); NSApp.reply(toApplicationShouldTerminate: false); return }
             for activity in FileChanges.shared.activities { activity.cancellation.cancel() }
             while !FileChanges.shared.activities.isEmpty { try? await Task.sleep(for: .milliseconds(50)) }
             await CloudDrives.shared.disconnectAll()

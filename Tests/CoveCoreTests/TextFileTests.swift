@@ -30,6 +30,8 @@ struct TextFileTests {
         #expect(windows.text == "a\nb" && windows.hasWindowsLines)
         windows.text = "a\nneu\nb"
         #expect(windows.data() == Data("a\r\nneu\r\nb".utf8))
+        windows.text = "a\r\nb\nc"
+        #expect(windows.data() == Data("a\r\nb\r\nc".utf8), "pasted line ends are not doubled")
         // A sign the old encoding lacks.
         var old = try TextFile(Data([0x47, 0xFC]))
         old.text += "日"

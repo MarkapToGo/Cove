@@ -39,9 +39,12 @@ final class TextEditors {
     /// Asks about unsaved changes, one window after the other. False if the user wants to stay.
     func closeAll() async -> Bool {
         finishTyping()
-        for editor in open where await !editor.mayClose() { return false }
+        for editor in open where await !editor.mayClose() { stayed(); return false }
         return true
     }
+
+    /// Cove goes on after all. What was given up a moment ago counts again, so it can still be saved.
+    func stayed() { for editor in open { editor.takeBackDiscarding() } }
 }
 
 /// One text file in a window: edited as it is, Markdown also formatted, CSV also as a table, and settings also as a tree.
@@ -340,6 +343,7 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
     /// Compares the text itself, so typing something and taking it back counts as no change.
     var hasChanges: Bool { !isDiscarded && editor.string != file.text }
     private var isDiscarded = false
+    func takeBackDiscarding() { isDiscarded = false; showChanges() }
 
     /// Undoing does not count as typing while only the table is there.
     @objc private func historyMoved() {
@@ -391,8 +395,18 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
 
     // MARK: Saving
 
+    /// Writing can take a while on a slow disk. Saving again waits for it.
+    private var saving: Task<Bool, Never>?
+
     /// False if the file was not written.
     func save() async -> Bool {
+        while let saving { guard await saving.value else { return false } }
+        let work = Task { defer { saving = nil }; return await write() }
+        saving = work
+        return await work.value
+    }
+
+    private func write() async -> Bool {
         side?.endEditing()
         guard hasChanges else { return true }
         await followFile()
@@ -448,9 +462,11 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
             file = fresh
             stamp = new
             bookmark = try? url.bookmarkData()
+            editor.breakUndoCoalescing()
             editor.string = fresh.text
             color()
-            editor.undoManager?.removeAllActions(withTarget: editor.textStorage as Any)
+            // The old steps belong to the old text. In this one they would change the wrong places.
+            history.removeAllActions()
             editor.setSelectedRange(NSRange(location: min(selection.location, (fresh.text as NSString).length), length: 0))
             if mode != .edit || checks { render() }
         }

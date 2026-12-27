@@ -303,6 +303,42 @@ extension AppTests {
             #expect(try rclone.remotes().map(\.name) == ["Tresor", "Wolke"])
         }
 
+        /// After a failed try with one service, nothing of it may end up under another one.
+        @Test(.enabled(if: Rclone.find() != nil)) func cloudFormForgetsTheServiceBefore() async throws {
+            let root = FileManager.default.temporaryDirectory.appending(path: "CoveForm-\(UUID().uuidString)", directoryHint: .isDirectory)
+            for name in ["a/Tresor", "b"] { try FileManager.default.createDirectory(at: root.appending(path: name), withIntermediateDirectories: true) }
+            defer { try? FileManager.default.removeItem(at: root) }
+            try Data("fremd".utf8).write(to: root.appending(path: "a/Tresor/schon da.txt"))
+            let config = root.appending(path: "rclone.conf")
+            try Data().write(to: config)
+            let rclone = Rclone(tool: try #require(Rclone.find()), config: config, drives: root.appending(path: "Drives"))
+            func service(_ name: String) -> CloudService { CloudService(id: name, title: name, symbol: "cloud", type: "alias", values: ["remote": root.appending(path: name).path]) }
+            func fill(_ form: CloudForm, _ name: String) {
+                form.choose(.service(service(name)))
+                form.isEncrypted = true
+                form.name = "Privat"; form.folder = "Tresor"; form.password = "test"; form.repeated = "test"
+            }
+            for isEncrypted in [true, false] {
+                let form = CloudForm(rclone)
+                var done: [CloudDrives.Drive?] = []
+                form.onDone = { done.append($0) }
+                fill(form, "a")
+                form.start()
+                try await wait { form.problem != nil }
+                #expect(try form.problem != nil && rclone.remotes().map(\.name) == ["Privat-alias"], "kept for a second try")
+                fill(form, "b")
+                form.isEncrypted = isEncrypted
+                form.name = isEncrypted ? "Privat" : "Offen"
+                form.start()
+                try await wait { !done.isEmpty || form.problem != nil }
+                #expect(form.problem == nil && done.first??.name == form.name, "\(form.problem ?? "-"), encrypted: \(isEncrypted)")
+                let text = try String(contentsOf: config, encoding: .utf8)
+                #expect(text.contains(root.appending(path: "b").path) && !text.contains(root.appending(path: "a").path))
+                #expect(try rclone.remotes().map(\.name) == (isEncrypted ? ["Privat", "Privat-alias"] : ["Offen"]))
+                try Data().write(to: config)
+            }
+        }
+
         /// Drives go when Cove quits, unless the user allowed them to stay. Then they also come back by themselves.
         @Test(.enabled(if: Rclone.find() != nil && ProcessInfo.processInfo.environment["COVE_DRIVES"] != nil)) func quittingAndTheBackground() async throws {
             let root = FileManager.default.temporaryDirectory.appending(path: "CoveBackground-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -343,6 +379,17 @@ extension AppTests {
             await drives.disconnectAll()
             #expect(!rclone.isConnected("Dauer"))
             #expect((try? String(contentsOf: cloud.appending(path: "spaet.txt"), encoding: .utf8)) == "eben noch")
+
+            // Removing a connected drive disconnects it. Whoever says no keeps both.
+            defer { FileChanges.shared.answer = nil }
+            await drives.connect("Dauer", window: nil)
+            #expect(rclone.isConnected("Dauer"))
+            FileChanges.shared.answer = { _ in .alertFirstButtonReturn }
+            await drives.remove("Dauer", window: nil)
+            #expect(rclone.isConnected("Dauer") && CloudDrives.saved.count == 1)
+            FileChanges.shared.answer = { _ in .alertSecondButtonReturn }
+            await drives.remove("Dauer", window: nil)
+            #expect(!rclone.isConnected("Dauer") && CloudDrives.saved.isEmpty)
         }
 
         /// Deleting on a cloud drive asks each time, and only a clear yes deletes.

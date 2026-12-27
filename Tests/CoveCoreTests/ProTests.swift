@@ -30,6 +30,8 @@ struct ProTests {
         #expect(BatchRename.replace("jpg", with: "png").newNames(for: items)[0] == "IMG_1.jpg", "the ending is safe")
         #expect(BatchRename.replace("", with: "x").newNames(for: items) == items.map(\.name))
         #expect(BatchRename.add(before: "a ", after: " z").newNames(for: items)[0] == "a IMG_1 z.jpg")
+        for start in [Int.max, Int.min] { #expect(Set(BatchRename.number(name: "x", start: start).newNames(for: items)).count == items.count) }
+        #expect(BatchRename.number(name: "x", start: .min).newNames(for: []).isEmpty)
         #expect(BatchRename.number(name: "Urlaub", start: 8).newNames(for: items) == ["Urlaub 08.jpg", "Urlaub 09.JPG", "Urlaub 10", "Urlaub 11"])
     }
 

@@ -217,6 +217,8 @@ final class DatabaseWindowController: ScaledWindowController, NSWindowDelegate, 
             guard let new else { asked.remove(page); return }
             if pages.count >= Self.mostPages, let far = pages.keys.max(by: { abs($0 - page) < abs($1 - page) }) { pages[far] = nil; asked.remove(far) }
             pages[page] = new
+            // A search may have left fewer rows by now.
+            guard page * Self.page < count else { return }
             view.reloadData(forRowIndexes: IndexSet(page * Self.page..<min(count, (page + 1) * Self.page)), columnIndexes: IndexSet(view.tableColumns.indices))
         }
         return nil
