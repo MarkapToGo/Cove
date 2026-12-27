@@ -71,6 +71,8 @@ extension AppTests.PasteTests {
     }
 
     @Test func markdownReadsAndEdits() async throws {
+        UserDefaults.standard.set(true, forKey: Settings.startsReading)
+        defer { UserDefaults.standard.removeObject(forKey: Settings.startsReading) }
         defer { cleanUp() }
         let source = "# Titel\n\nEin **fetter** Text mit `Code`, einem [Link](https://example.com) und [Datei](a.txt).\n\n- [ ] offen\n- [x] erledigt\n  1. darin\n- weiter\n\n> Ein Zitat\n\n```swift\nlet a = 1\nlet b = 2\n```\n\n| Name | Zahl |\n|---|--:|\n| eins | 1 |\n| zwei | 2 |\n\n---\n\nEnde ![Bild](https://example.com/b.png)\n"
         let url = root.appending(path: "Ziel/Lies mich.md")
@@ -108,6 +110,8 @@ extension AppTests.PasteTests {
 
     /// A CSV file from the double-click to the saved cell.
     @Test func showsAndEditsTables() async throws {
+        UserDefaults.standard.set(true, forKey: Settings.startsReading)
+        defer { UserDefaults.standard.removeObject(forKey: Settings.startsReading) }
         defer { cleanUp(); FileChanges.shared.answer = nil; for key in ["TableEditor"] { UserDefaults.standard.removeObject(forKey: key) } }
         let url = root.appending(path: "Ziel/Rechnungen.csv")
         let start = "Kunde;Betrag;Bezahlt am;Notiz\r\nMüller, Anna;1.234,50 €;24.12.2026;\"sagt \"\"danke\"\"\"\r\nBäcker;99,00 €;02.01.2027;\r\nZoo;7,25 €;15.06.2025;\"zwei\r\nZeilen\"\r\n"
@@ -203,6 +207,8 @@ extension AppTests.PasteTests {
 
     /// Big ones too, up to the size limit for text.
     @Test func largeTablesAreQuick() async throws {
+        UserDefaults.standard.set(true, forKey: Settings.startsReading)
+        defer { UserDefaults.standard.removeObject(forKey: Settings.startsReading) }
         defer { cleanUp() }
         let url = root.appending(path: "Ziel/groß.csv")
         try Data(("Name,Betrag,Ort\n" + (0..<200_000).map { "Kunde \($0),\($0 % 977).5,\"Ort \($0 % 31)\"\n" }.joined()).utf8).write(to: url)
@@ -220,6 +226,8 @@ extension AppTests.PasteTests {
 
     /// Settings files as a tree: fold, search, change a value, and what happens with broken ones.
     @Test func showsAndEditsTrees() async throws {
+        UserDefaults.standard.set(true, forKey: Settings.startsReading)
+        defer { UserDefaults.standard.removeObject(forKey: Settings.startsReading) }
         defer { cleanUp(); FileChanges.shared.answer = nil }
         let url = root.appending(path: "Ziel/quest.snbt")
         let start = "{\n\t# keep me\n\tid: \"0A1B\"\n\ttitle: \"Erste Schritte\"\n\ttasks: [{\n\t\tcount: 16L\n\t\titem: \"minecraft:stone\"\n\t}]\n\toptional: false\n}\n"
@@ -281,6 +289,8 @@ extension AppTests.PasteTests {
 
     /// Broken files open as text, binary ones only to look at, and without the setting everything is as before.
     @Test func treesOfOtherFiles() async throws {
+        UserDefaults.standard.set(true, forKey: Settings.startsReading)
+        defer { UserDefaults.standard.removeObject(forKey: Settings.startsReading) }
         defer { cleanUp(); UserDefaults.standard.removeObject(forKey: Settings.trees) }
         func open(_ name: String, _ data: Data) async throws -> TextEditorController {
             let url = root.appending(path: "Ziel/" + name)
@@ -305,8 +315,7 @@ extension AppTests.PasteTests {
         UserDefaults.standard.set(false, forKey: Settings.trees)
         let plain = try await open("plain.json", Data("{\"a\": 1}".utf8))
         #expect(plain.mode == .edit && OwnWindows.wants(plain.url))
-        plain.mode = .read
-        try await wait { plain.tree?.view.numberOfRows == 1 }
+        #expect(plain.tree == nil)
         plain.close()
         UserDefaults.standard.set(false, forKey: Settings.textEditor)
         #expect(!OwnWindows.wants(plain.url) && OwnWindows.kind(of: plain.url) == .text)
@@ -399,5 +408,60 @@ extension AppTests.PasteTests {
         let fake = root.appending(path: "Ziel/kaputt.ttf")
         try Data("nichts".utf8).write(to: fake)
         #expect(await !OwnWindows.show(fake, beside: nil))
+    }
+
+    /// Every file opens as text to edit, and searching stays there. The scale is the same in all windows.
+    @Test func startsWithTextAndScales() async throws {
+        defer { cleanUp(); UserDefaults.standard.removeObject(forKey: "EditorTextSize") }
+        UserDefaults.standard.removeObject(forKey: "EditorTextSize")
+        func open(_ name: String, _ content: String) async throws -> TextEditorController {
+            let url = root.appending(path: "Ziel/" + name)
+            try Data(content.utf8).write(to: url)
+            #expect(await OwnWindows.show(url, beside: nil))
+            return try #require(TextEditors.shared.open.first { $0.url == url })
+        }
+        let pack = try await open("pack.mcmeta", "{\"pack\": {\"pack_format\": 15, \"description\": \"Größe größe\"}}"), notes = try await open("a.md", "# Titel"), plain = try await open("a.txt", "eins")
+        let sheet = try await open("a.csv", "Name,Preis\n" + (0..<300).map { "Eintrag \($0),\($0)" }.joined(separator: "\n"))
+        #expect([pack, notes, plain, sheet].allSatisfy { $0.mode == .edit && $0.window?.toolbar?.items.contains { $0.itemIdentifier == ScaleControl.item } == true })
+
+        // Return goes on, and at the end it starts again.
+        let whole = pack.editor.string as NSString, first = whole.range(of: "Größe"), second = whole.range(of: "größe")
+        pack.findInText("grösse nicht da", from: 0)
+        pack.findInText("GRÖßE", from: 0)
+        #expect(pack.editor.selectedRange() == first && pack.mode == .edit)
+        pack.findInText("größe", from: NSMaxRange(first))
+        #expect(pack.editor.selectedRange() == second)
+        pack.findInText("größe", from: NSMaxRange(second))
+        #expect(pack.editor.selectedRange() == first)
+        pack.findInText("größe", from: first.location, backwards: true)
+        #expect(pack.editor.selectedRange() == second && !pack.hasChanges)
+
+        sheet.mode = .read
+        let table = try #require(sheet.sheet)
+        try await wait { table.rows.count == 300 && table.view.tableColumns.count == 3 }
+        let wide = table.view.tableColumns[1].width, high = table.view.rowHeight, letters = plain.editor.font?.pointSize
+        sheet.window?.layoutIfNeeded()
+        table.view.scrollRowToVisible(250)
+        let top = table.view.row(at: NSPoint(x: 5, y: table.view.visibleRect.minY + 1))
+        let control = try #require(sheet.window?.toolbar?.items.first { $0.itemIdentifier == ScaleControl.item }?.view as? ScaleControl)
+        for _ in 0..<4 { Scale.larger() }
+        #expect(Scale.percent == 175 && control.label(forSegment: 1)?.contains("175") == true)
+        #expect(abs(table.view.tableColumns[1].width - wide * 1.75) < 5 && table.view.rowHeight > high * 1.6 && plain.editor.font?.pointSize == (letters ?? 0) * 1.75)
+        #expect(abs(table.view.row(at: NSPoint(x: 5, y: table.view.visibleRect.minY + 1)) - top) <= 1, "stays at the same place")
+        snapshot(sheet.window?.contentView?.superview, "scale")
+
+        // Two fingers on the table, and the ends of the way.
+        final class Pinch: NSEvent { override var magnification: CGFloat { -0.2 }; override var phase: NSEvent.Phase { .changed } }
+        table.view.magnify(with: Pinch())
+        #expect(Scale.percent == 150)
+        for _ in 0..<20 { Scale.smaller() }
+        #expect(Scale.percent == 50 && !control.isEnabled(forSegment: 0) && control.isEnabled(forSegment: 2))
+        let item = NSMenuItem(title: "", action: #selector(ScaledWindowController.smallerIcons(_:)), keyEquivalent: "")
+        #expect(!sheet.validateMenuItem(item) && item.title == Cove.text("Smaller"))
+        for _ in 0..<20 { Scale.larger() }
+        #expect(Scale.percent == 300)
+        sheet.actualSize(nil)
+        #expect(Scale.percent == 100 && abs(table.view.tableColumns[1].width - wide) < 12)
+        for editor in [pack, notes, plain, sheet] { editor.close() }
     }
 }

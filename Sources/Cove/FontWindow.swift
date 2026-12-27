@@ -31,7 +31,7 @@ final class FontWindows {
 }
 
 /// How a font looks: its letters, an own text in many sizes, and all its signs.
-final class FontWindowController: NSWindowController, NSWindowDelegate, NSTextFieldDelegate {
+final class FontWindowController: ScaledWindowController, NSWindowDelegate, NSTextFieldDelegate {
     private static let mostSigns = 600
 
     let url: URL
@@ -72,7 +72,7 @@ final class FontWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         // Web pages bring these along. macOS does not take them.
         install.isHidden = ["woff", "woff2"].contains(url.pathExtension.lowercased())
 
-        let bar = NSStackView(views: [picker, sample, install]), line = NSBox()
+        let bar = NSStackView(views: [picker, sample, ScaleControl.make(), install]), line = NSBox()
         bar.spacing = 10
         bar.edgeInsets = NSEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
         line.boxType = .separator
@@ -89,6 +89,7 @@ final class FontWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         window.setContentSize(NSSize(width: 760, height: 640))
         // Installed or taken away while the window is open.
         NotificationCenter.default.addObserver(self, selector: #selector(showState), name: NSWindow.didBecomeKeyNotification, object: window)
+        NotificationCenter.default.addObserver(self, selector: #selector(draw), name: Scale.changed, object: nil)
         draw()
         showState()
     }
@@ -121,14 +122,14 @@ final class FontWindowController: NSWindowController, NSWindowDelegate, NSTextFi
         String(text.filter { sign in sign.isWhitespace || sign.unicodeScalars.allSatisfy(set.contains) })
     }
 
-    private func draw() {
+    @objc private func draw() {
         let descriptor = styles[chosen], font = CTFontCreateWithFontDescriptor(descriptor, 24, nil), set = CTFontCopyCharacterSet(font) as CharacterSet
         let page = NSMutableAttributedString(), space = NSMutableParagraphStyle()
         space.paragraphSpacing = 10
         func add(_ text: String, _ size: CGFloat) {
             let text = Self.only(text, in: set)
             guard text.contains(where: { !$0.isWhitespace }) else { return }
-            page.append(NSAttributedString(string: text + "\n", attributes: [.font: CTFontCreateWithFontDescriptor(descriptor, size, nil), .foregroundColor: NSColor.labelColor, .paragraphStyle: space]))
+            page.append(NSAttributedString(string: text + "\n", attributes: [.font: CTFontCreateWithFontDescriptor(descriptor, size * Scale.factor, nil), .foregroundColor: NSColor.labelColor, .paragraphStyle: space]))
         }
         func note(_ text: String) {
             page.append(NSAttributedString(string: text + "\n", attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: space]))

@@ -16,7 +16,7 @@ enum Settings {
     static let menuIcons = "ShowMenuIcons", shelf = "ShowShelf"
     nonisolated static let diskSpace = "ShowDiskSpace", airDrop = "ShowAirDrop", network = "ShowNetwork", photos = "ShowPhotos", driveIcons = "ShowDriveIcons"
     /// A double-click opens such files in Cove, and not in their app.
-    nonisolated static let textEditor = "TextEditor", markdown = "MarkdownEditor", tables = "TableEditor", trees = "TreeEditor", databases = "DatabaseViewer", fonts = "FontViewer"
+    nonisolated static let textEditor = "TextEditor", markdown = "MarkdownEditor", tables = "TableEditor", trees = "TreeEditor", databases = "DatabaseViewer", fonts = "FontViewer", startsReading = "StartsReading"
     static let folderTree = "FolderTree"
     nonisolated static let drives = "ShowDrives", trash = "ShowTrash"
     /// Off until the user wants it. It makes the sidebar busier.
@@ -228,7 +228,7 @@ enum Settings {
 }
 
 /// The parts of the settings that can change outside the window.
-private final class SettingsState: ObservableObject {
+final class SettingsState: ObservableObject {
     @Published var hasAccess = Settings.hasFullDiskAccess
     @Published var hasRecents = !RecentFolders.all.isEmpty
     @Published var folders = Settings.favorites
@@ -236,6 +236,22 @@ private final class SettingsState: ObservableObject {
     @Published var archiveApps = Settings.appsForArchives()
     @Published var locations: [SidebarViewController.PlaceInfo] = []
     @Published var shown: Set<String> = []
+    @Published var kinds = NewFile.all { didSet { NewFile.all = kinds } }
+    @Published var kindsShown = NewFile.shown { didSet { NewFile.shown = kindsShown } }
+    @Published var newEnding = ""
+
+    /// The kind being typed, if it isn't there yet.
+    var newKind: NewFile? { NewFile.own(newEnding).flatMap { kinds.contains($0) ? nil : $0 } }
+    func addKind() {
+        guard let kind = newKind else { return NSSound.beep() }
+        kinds.append(kind)
+        kindsShown.insert(kind.ending)
+        newEnding = ""
+    }
+    func remove(_ kind: NewFile) {
+        kinds.removeAll { $0 == kind }
+        kindsShown.remove(kind.ending)
+    }
     @Published var hasViews = !FolderViews.isEmpty
 
     func addFolders() {
@@ -333,6 +349,7 @@ struct SettingsView: View {
     @AppStorage(Settings.trees) private var trees = true
     @AppStorage(Settings.databases) private var databases = true
     @AppStorage(Settings.fonts) private var fonts = true
+    @AppStorage(Settings.startsReading) private var startsReading = false
     @AppStorage(Settings.cutting) private var cutting = true
     @AppStorage(Settings.appearance) private var look = Settings.Look.dark.rawValue
     @AppStorage(FolderViews.setting) private var remembersViews = true
@@ -416,16 +433,49 @@ struct SettingsView: View {
                 Toggle(text("Open Markdown in Cove"), isOn: $markdown)
                 Toggle(text("Open CSV tables in Cove"), isOn: $tables)
                 Toggle(isOn: $trees) {
-                    Text(text("Show settings files as a tree"))
+                    Text(text("Settings files also as a tree"))
                     Text(text("JSON, JSON5, SNBT, TOML, INI, plist, and .config, .cfg, .conf and .properties files."))
                 }
                 Toggle(text("Open SQLite databases in Cove"), isOn: $databases)
                 Toggle(text("Open fonts in Cove"), isOn: $fonts)
+                Toggle(isOn: $startsReading) {
+                    Text(text("Start with the table, tree or preview"))
+                    Text(text("Switched off, every file opens as text to edit. The buttons at the top change the view."))
+                }
                 Toggle(text("Colors for code"), isOn: $colorsCode)
             } header: {
                 Text(text("Files Cove Opens Itself"))
             } footer: {
                 Text(text("Switched off, a double-click opens them in their usual app. “Open With” always offers both.")).foregroundStyle(.secondary)
+            }
+            Section {
+                SortableList(items: state.kinds, id: \.ending) { state.kinds = $0 } row: { kind in
+                    Image(nsImage: kind.icon).resizable().frame(width: 18, height: 18)
+                    Text(kind.title)
+                    Text(verbatim: "." + kind.ending).foregroundStyle(.secondary)
+                    Spacer()
+                    if kind.isOwn {
+                        Button { state.remove(kind) } label: { Image(systemName: "minus.circle").foregroundStyle(.secondary) }
+                            .buttonStyle(.plain)
+                            .help(text("Remove"))
+                            .accessibilityLabel(text("Remove"))
+                    }
+                    Toggle(kind.title, isOn: Binding { state.kindsShown.contains(kind.ending) } set: { isShown in
+                        if isShown { state.kindsShown.insert(kind.ending) } else { state.kindsShown.remove(kind.ending) }
+                    }).labelsHidden().toggleStyle(.switch).controlSize(.mini)
+                }
+                HStack {
+                    Text(text("Add a file type"))
+                    Spacer()
+                    TextField(text("Add a file type"), text: $state.newEnding, prompt: Text(verbatim: ".json").foregroundStyle(.tertiary))
+                        .labelsHidden().textFieldStyle(.roundedBorder).frame(width: 110)
+                        .onSubmit { state.addKind() }
+                    Button(text("Add")) { state.addKind() }.disabled(state.newKind == nil)
+                }
+            } header: {
+                Text(text("New File"))
+            } footer: {
+                Text(text("What a right-click offers under “New File”. Drag to change the order.")).foregroundStyle(.secondary)
             }
             Section {
                 Picker(text("A double-click"), selection: $archives) {

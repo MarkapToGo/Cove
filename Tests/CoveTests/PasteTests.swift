@@ -86,6 +86,30 @@ extension AppTests {
             try await wait { !FileManager.default.fileExists(atPath: word.path) }
         }
 
+        /// Text and Markdown from the start, Office files on request, and any other kind can be added.
+        @Test func newFileKindsCanBeChosen() async throws {
+            func forget() { for key in ["NewFileKinds", "NewFileKindsShown"] { UserDefaults.standard.removeObject(forKey: key) } }
+            forget()
+            defer { forget(); cleanUp() }
+            let menu = NSMenu()
+            func offered() -> [String] { NewFile.fill(menu); return menu.items.compactMap { $0.representedObject as? String } }
+            #expect(offered() == ["txt", "md"] && menu.items.last?.action == #selector(AppDelegate.showSettings(_:)))
+            let state = SettingsState()
+            state.kindsShown.insert("xlsx")
+            state.newEnding = " .McMeta "
+            state.addKind()
+            #expect(offered() == ["txt", "md", "xlsx", "mcmeta"] && state.newEnding.isEmpty)
+            for wrong in ["", ".", "a/b", "a:b", "mcmeta", "TXT", "zwei wörter"] { state.newEnding = wrong; #expect(state.newKind == nil, "\(wrong)") }
+            state.kinds.swapAt(0, 5)
+            state.kindsShown.remove("txt")
+            #expect(offered() == ["mcmeta", "md", "xlsx"] && SettingsState().kinds == state.kinds)
+            let own = try #require(NewFile.own("mcmeta")), made = await FileChanges.shared.makeFile(own, in: root.appending(path: "Quelle", directoryHint: .isDirectory), window: nil)
+            #expect(made.first?.pathExtension == "mcmeta" && own.contents.isEmpty)
+            state.remove(own)
+            for kind in state.kinds { state.kindsShown.remove(kind.ending) }
+            #expect(offered().isEmpty && menu.items.count == 1 && state.kinds.count == 5)
+        }
+
         func cleanUp() {
             controller.close()
             FileChanges.shared.files = FileOperations()

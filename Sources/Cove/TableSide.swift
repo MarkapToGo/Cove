@@ -32,7 +32,7 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     private var editing: (field: NSTextField, row: Int, column: Int, old: String)?
     private var clicked: (row: Int, column: Int)?
 
-    var size: CGFloat = 13 { didSet { if size != oldValue { rebuild() } } }
+    var size: CGFloat = 13 { didSet { if size != oldValue { endEditing(); view.scale(from: oldValue, to: size) } } }
     var allRows: Int { table.count - (hasTitles ? 1 : 0) }
     var columns: Int { min(table.width, Self.mostColumns) }
 
@@ -160,7 +160,7 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
             let title = hasTitles ? table.value(0, index, longest: 200) : Self.letters(index)
             let widest = some.map { (Self.shown(table.value($0, index, longest: 60)) as NSString).size(withAttributes: attributes).width }.max() ?? 0
             let head = (title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium)]).width + 26
-            let column = add(NSUserInterfaceItemIdentifier(String(index)), title, min(max(widest + 18, head, 50), 340).rounded(.up))
+            let column = add(NSUserInterfaceItemIdentifier(String(index)), title, min(max(widest + 18, head, 50), 340 * size / Scale.normal).rounded(.up))
             column.headerToolTip = title
             if areNumbers.contains(index) { column.headerCell.alignment = .right }
         }

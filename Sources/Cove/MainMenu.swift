@@ -82,6 +82,7 @@ enum MainMenu {
             menu.addItem(holder)
             item(menu, text("Larger Icons"), #selector(BrowserWindowController.largerIcons(_:)), "+")
             item(menu, text("Smaller Icons"), #selector(BrowserWindowController.smallerIcons(_:)), "-")
+            item(menu, text("Actual Size"), #selector(ScaledWindowController.actualSize(_:)), "0")
             menu.addItem(.separator())
             item(menu, text("Two Panes"), #selector(BrowserWindowController.toggleTwoPanes(_:)), "p", [.command, .control])
             item(menu, text("Shelf"), #selector(BrowserWindowController.openShelf(_:)), "a", [.command, .control])

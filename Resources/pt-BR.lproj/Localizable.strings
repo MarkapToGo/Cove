@@ -5,6 +5,7 @@
 "%@ columns" = "%@ colunas";
 "%@ encrypted" = "%@ criptografado";
 "%@ entries" = "%@ entradas";
+"%@ File" = "Arquivo %@";
 "%@ free of %@" = "%@ livres de %@";
 "%@ glyphs" = "%@ glifos";
 "%@ in total" = "%@ no total";
@@ -29,7 +30,9 @@
 "About Cove" = "Sobre o Cove";
 "About rclone" = "Sobre o rclone";
 "Access key" = "Chave de acesso";
+"Actual Size" = "Tamanho real";
 "Add" = "Adicionar";
+"Add a file type" = "Adicionar um tipo de arquivo";
 "Add Folder" = "Adicionar Pasta";
 "Add Folder…" = "Adicionar Pasta…";
 "Add Row Below" = "Adicionar linha abaixo";
@@ -68,6 +71,7 @@
 "Check for Updates…" = "Buscar Atualizações…";
 "Checking …" = "Verificando…";
 "Choose an App" = "Escolher um App";
+"Choose File Types…" = "Escolher tipos de arquivo…";
 "Clear" = "Limpar";
 "Click here to type a path" = "Clique aqui para digitar um caminho";
 "Close" = "Fechar";
@@ -211,6 +215,7 @@
 "Keep folders on top when sorting by name" = "Manter pastas no topo ao ordenar por nome";
 "Keep this password somewhere safe. Without it, nobody can read these files again, not even you. To open the drive without asking, this Mac remembers it in rclone’s settings file." = "Guarde esta senha em um lugar seguro. Sem ela, ninguém poderá ler estes arquivos, nem mesmo você. Para abrir a unidade sem perguntar, este Mac a guarda no arquivo de ajustes do rclone.";
 "Kind" = "Tipo";
+"Larger" = "Ampliar";
 "Larger Icons" = "Ícones Maiores";
 "Last Folder Used" = "Última Pasta Usada";
 "Last opened" = "Última abertura";
@@ -339,8 +344,10 @@
 "Restore Default Favorites" = "Restaurar Favoritos Padrão";
 "Right-click an archive to unpack it or look inside, whatever is chosen here." = "Um clique direito em um arquivo compactado sempre permite descompactar ou ver o conteúdo.";
 "S3 storage" = "Armazenamento S3";
+"Scale" = "Escala";
 "Search" = "Buscar";
-"Show settings files as a tree" = "Mostrar arquivos de ajustes como árvore";
+"Settings files also as a tree" = "Arquivos de ajustes também como árvore";
+"Smaller" = "Reduzir";
 "SSD" = "SSD";
 "Save" = "Salvar";
 "Save Anyway" = "Salvar Mesmo Assim";
@@ -381,10 +388,12 @@
 "Standard" = "Normal";
 "Start At" = "Começar em";
 "Start Now" = "Começar Agora";
+"Start with the table, tree or preview" = "Começar com a tabela, a árvore ou a pré-visualização";
 "Stop and Quit" = "Parar e Encerrar";
 "Subfolders Too" = "Incluir Subpastas";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Desativado, um clique duplo abre no app habitual. “Abrir Com” sempre oferece ambos.";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Desativado, um local fica apenas oculto. Nada é desconectado nem apagado.";
+"Switched off, every file opens as text to edit. The buttons at the top change the view." = "Desativado, cada arquivo abre como texto para editar. Os botões no topo mudam a visualização.";
 "Table" = "Tabela";
 "Tags" = "Etiquetas";
 "Terminal button beside the path" = "Botão do Terminal ao lado do caminho";
@@ -452,6 +461,7 @@
 "view only" = "somente leitura";
 "Waiting for the copy before it" = "Aguardando a cópia anterior";
 "Was in" = "Estava em";
+"What a right-click offers under “New File”. Drag to change the order." = "O que o clique direito oferece em “Novo Arquivo”. Arraste para mudar a ordem.";
 "Where" = "Localização";
 "Window" = "Janela";
 "Wink" = "Piscadela";

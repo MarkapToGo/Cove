@@ -5,6 +5,7 @@
 "%@ columns" = "столбцов: %@";
 "%@ encrypted" = "%@ (шифрование)";
 "%@ entries" = "Записей: %@";
+"%@ File" = "Файл %@";
 "%@ free of %@" = "Свободно %@ из %@";
 "%@ glyphs" = "глифов: %@";
 "%@ in total" = "Всего %@";
@@ -29,7 +30,9 @@
 "About Cove" = "О приложении Cove";
 "About rclone" = "О программе rclone";
 "Access key" = "Ключ доступа";
+"Actual Size" = "Реальный размер";
 "Add" = "Добавить";
+"Add a file type" = "Добавить тип файла";
 "Add Folder" = "Добавить папку";
 "Add Folder…" = "Добавить папку…";
 "Add Row Below" = "Добавить строку ниже";
@@ -68,6 +71,7 @@
 "Check for Updates…" = "Проверить обновления…";
 "Checking …" = "Проверка…";
 "Choose an App" = "Выбрать приложение";
+"Choose File Types…" = "Выбрать типы файлов…";
 "Clear" = "Очистить";
 "Click here to type a path" = "Нажмите, чтобы ввести путь";
 "Close" = "Закрыть";
@@ -211,6 +215,7 @@
 "Keep folders on top when sorting by name" = "Папки сверху при сортировке по имени";
 "Keep this password somewhere safe. Without it, nobody can read these files again, not even you. To open the drive without asking, this Mac remembers it in rclone’s settings file." = "Храните этот пароль в надёжном месте. Без него никто не сможет прочитать эти файлы, даже вы. Чтобы открывать диск без запроса, этот Mac хранит пароль в файле настроек rclone.";
 "Kind" = "Тип";
+"Larger" = "Увеличить";
 "Larger Icons" = "Увеличить значки";
 "Last Folder Used" = "Последняя открытая папка";
 "Last opened" = "Последнее открытие";
@@ -339,8 +344,10 @@
 "Restore Default Favorites" = "Восстановить стандартное Избранное";
 "Right-click an archive to unpack it or look inside, whatever is chosen here." = "Щёлкните архив правой кнопкой, чтобы распаковать его или заглянуть внутрь, что бы ни было выбрано здесь.";
 "S3 storage" = "Хранилище S3";
+"Scale" = "Масштаб";
 "Search" = "Поиск";
-"Show settings files as a tree" = "Показывать файлы настроек деревом";
+"Settings files also as a tree" = "Файлы настроек также в виде дерева";
+"Smaller" = "Уменьшить";
 "SSD" = "SSD";
 "Save" = "Сохранить";
 "Save Anyway" = "Всё равно сохранить";
@@ -381,10 +388,12 @@
 "Standard" = "Стандартный";
 "Start At" = "Начать с";
 "Start Now" = "Начать сейчас";
+"Start with the table, tree or preview" = "Начинать с таблицы, дерева или просмотра";
 "Stop and Quit" = "Остановить и завершить";
 "Subfolders Too" = "И во вложенных папках";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Если выключено, двойной щелчок открывает их в обычном приложении. В меню «Открыть в приложении» всегда есть оба варианта.";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Выключенное место просто скрыто. Ничего не отключается и не удаляется.";
+"Switched off, every file opens as text to edit. The buttons at the top change the view." = "Если выключено, каждый файл открывается как текст для правки. Кнопки сверху меняют вид.";
 "Table" = "Таблица";
 "Tags" = "Теги";
 "Terminal button beside the path" = "Кнопка Терминала рядом с путём";
@@ -452,6 +461,7 @@
 "view only" = "только просмотр";
 "Waiting for the copy before it" = "Ожидание предыдущего копирования";
 "Was in" = "Было в";
+"What a right-click offers under “New File”. Drag to change the order." = "Что предлагает правый щелчок в меню «Новый файл». Перетащите, чтобы изменить порядок.";
 "Where" = "Расположение";
 "Window" = "Окно";
 "Wink" = "Подмигивание";

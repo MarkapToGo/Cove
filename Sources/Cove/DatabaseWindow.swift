@@ -22,7 +22,7 @@ final class DatabaseWindows {
 }
 
 /// The tables of a database, and the rows of one of them. Only for looking.
-final class DatabaseWindowController: NSWindowController, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSSearchFieldDelegate, NSMenuDelegate {
+final class DatabaseWindowController: ScaledWindowController, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate, NSToolbarDelegate, NSSearchFieldDelegate, NSMenuDelegate {
     private static let searchItem = NSToolbarItem.Identifier("search"), page = 200, mostPages = 60, mostCopied = 10_000
 
     let url: URL
@@ -40,7 +40,7 @@ final class DatabaseWindowController: NSWindowController, NSWindowDelegate, NSTa
     private var pages: [Int: [[Database.Cell]]] = [:], asked: Set<Int> = []
     private var looking: Task<Void, Never>?
     private var areNumbers: Set<Int> = []
-    private var size: CGFloat = 13
+    private var size = Scale.size
 
     init(_ url: URL, _ database: Database, _ tables: [Database.Table]) {
         self.url = url
@@ -70,6 +70,7 @@ final class DatabaseWindowController: NSWindowController, NSWindowDelegate, NSTa
         window.toolbar = toolbar
         window.toolbarStyle = .unified
         NotificationCenter.default.addObserver(self, selector: #selector(lookForChanges), name: NSWindow.didBecomeKeyNotification, object: window)
+        NotificationCenter.default.addObserver(self, selector: #selector(scaleChanged), name: Scale.changed, object: nil)
         names.reloadData()
         if let first = tables.firstIndex(where: { !$0.isView }) ?? tables.indices.first { names.selectRowIndexes([first], byExtendingSelection: false) } else { tell(text("This database has no tables.")) }
         window.makeFirstResponder(names)
@@ -190,7 +191,7 @@ final class DatabaseWindowController: NSWindowController, NSWindowDelegate, NSTa
             column.headerToolTip = name
             column.minWidth = 30
             column.maxWidth = 4000
-            column.width = min(max(widest + 18, (name as NSString).size(withAttributes: attributes).width + 26, 50), 340).rounded(.up)
+            column.width = min(max(widest + 18, (name as NSString).size(withAttributes: attributes).width + 26, 50), 340 * Scale.factor).rounded(.up)
             if areNumbers.contains(index) { column.headerCell.alignment = .right }
             view.addTableColumn(column)
         }
@@ -283,9 +284,10 @@ final class DatabaseWindowController: NSWindowController, NSWindowDelegate, NSTa
 
     // MARK: Searching
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.sidebarTrackingSeparator, .flexibleSpace, Self.searchItem] }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.sidebarTrackingSeparator, .flexibleSpace, ScaleControl.item, Self.searchItem] }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        if id == ScaleControl.item { return ScaleControl.toolbarItem() }
         guard id == Self.searchItem else { return nil }
         let item = NSSearchToolbarItem(itemIdentifier: id)
         item.searchField.delegate = self
@@ -303,12 +305,10 @@ final class DatabaseWindowController: NSWindowController, NSWindowDelegate, NSTa
         if new != look { open(new, keepsColumns: true) }
     }
 
-    @objc func largerIcons(_ sender: Any?) { resize(1) }
-    @objc func smallerIcons(_ sender: Any?) { resize(-1) }
-    private func resize(_ step: CGFloat) {
-        size = min(max(size + step, 9), 28)
-        view.rowHeight = (size * 1.75).rounded()
-        view.reloadData()
+    @objc private func scaleChanged() {
+        let old = size
+        size = Scale.size
+        view.scale(from: old, to: size)
     }
 
     // MARK: Copying

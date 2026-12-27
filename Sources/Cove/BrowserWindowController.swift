@@ -549,7 +549,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     }
 
     @objc func newFile(_ sender: NSMenuItem) {
-        guard let kind = (sender.representedObject as? String).flatMap(NewFile.init) else { return }
+        guard let kind = (sender.representedObject as? String).flatMap(NewFile.own) else { return }
         let folder = list.workFolder, pane = active
         Task {
             let created = await FileChanges.shared.makeFile(kind, in: folder, window: window)
@@ -779,8 +779,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         case #selector(showAsIcons(_:)): item.state = list.mode == .icons ? .on : .off
         case #selector(showAsList(_:)): item.state = list.mode == .list ? .on : .off
         case #selector(showAsColumns(_:)): item.state = list.mode == .columns ? .on : .off
-        case #selector(largerIcons(_:)): return list.mode == .icons && iconSize(1) != nil
-        case #selector(smallerIcons(_:)): return list.mode == .icons && iconSize(-1) != nil
+        case #selector(largerIcons(_:)): item.title = text("Larger Icons"); return list.mode == .icons && iconSize(1) != nil
+        case #selector(smallerIcons(_:)): item.title = text("Smaller Icons"); return list.mode == .icons && iconSize(-1) != nil
         default: break
         }
         return true

@@ -44,8 +44,8 @@ final class TextEditors {
     }
 }
 
-/// One text file in a window: edited as it is, Markdown also formatted, and CSV also as a table.
-final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextViewDelegate, NSToolbarDelegate, NSSearchFieldDelegate {
+/// One text file in a window: edited as it is, Markdown also formatted, CSV also as a table, and settings also as a tree.
+final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTextViewDelegate, NSToolbarDelegate, NSSearchFieldDelegate {
     enum Mode: Int, CaseIterable {
         case read, edit, both
         var title: String {
@@ -64,7 +64,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         }
     }
 
-    private static let sizeKey = "EditorTextSize", modeItem = NSToolbarItem.Identifier("mode"), searchItem = NSToolbarItem.Identifier("search")
+    private static let modeItem = NSToolbarItem.Identifier("mode"), searchItem = NSToolbarItem.Identifier("search")
     private(set) var url: URL
     private var file: TextFile
     private var stamp: TextFile.Stamp?
@@ -89,10 +89,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     var mode: Mode { didSet { if mode != oldValue { showMode() } } }
 
-    private var size: CGFloat {
-        get { let saved = CGFloat(UserDefaults.standard.double(forKey: Self.sizeKey)); return saved >= 9 ? saved : 13 }
-        set { UserDefaults.standard.set(Double(min(32, max(9, newValue))), forKey: Self.sizeKey) }
-    }
+    private var size: CGFloat { Scale.size }
 
     init(_ url: URL, _ file: TextFile, _ stamp: TextFile.Stamp?) {
         self.url = url
@@ -102,8 +99,8 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         isMarkdown = TextFile.isMarkdown(url)
         sheet = TableText.isTable(url) ? TableSide() : nil
         isFixed = TreeText.isTree(url) && TextFile.start(url, 8).map(TextEditors.isBinaryList) == true
-        tree = TreeText.isTree(url) ? TreeSide(ending: url.pathExtension, isFixed: isFixed) : nil
-        mode = !isMarkdown && sheet == nil && (tree == nil || !Settings.shows(Settings.trees)) || file.text.isEmpty ? .edit : .read
+        tree = TreeText.isTree(url) && Settings.shows(Settings.trees) ? TreeSide(ending: url.pathExtension, isFixed: isFixed) : nil
+        mode = (isMarkdown || sheet != nil || tree != nil) && UserDefaults.standard.bool(forKey: Settings.startsReading) && !file.text.isEmpty ? .read : .edit
         (editorScroll, editor) = Self.textView()
         (readerScroll, reader) = Self.textView()
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: sheet != nil || tree != nil ? 940 : isMarkdown ? 820 : 720, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
@@ -138,13 +135,11 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         side?.history = history
         side?.onShow = { [weak self] in self?.sideShown() }
         window.contentView = split
-        if isMarkdown || side != nil {
-            let toolbar = NSToolbar(identifier: isMarkdown ? "markdown" : sheet != nil ? "table" : "tree")
-            toolbar.delegate = self
-            toolbar.displayMode = .iconOnly
-            window.toolbar = toolbar
-            window.toolbarStyle = .unified
-        }
+        let toolbar = NSToolbar(identifier: isMarkdown ? "markdown" : sheet != nil ? "table" : tree != nil ? "tree" : "text")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+        window.toolbarStyle = .unified
         if isMarkdown {
             editorScroll.contentView.postsBoundsChangedNotifications = true
             NotificationCenter.default.addObserver(self, selector: #selector(editorScrolled), name: NSView.boundsDidChangeNotification, object: editorScroll.contentView)
@@ -154,6 +149,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
             NotificationCenter.default.addObserver(self, selector: #selector(historyMoved), name: name, object: history)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(adoptSettings), name: .settingsChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(scaleChanged), name: Scale.changed, object: nil)
         editor.textColor = .labelColor
         applySize()
         showName()
@@ -219,7 +215,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
     }
 
     /// Settings are also checked while they are only text.
-    private var checks: Bool { tree != nil && Settings.shows(Settings.trees) }
+    private var checks: Bool { tree != nil }
 
     /// Puts a change of the table or tree into the text, where it can be undone like typing.
     private func change(_ change: TableText.Change) -> Bool {
@@ -242,6 +238,11 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         let to = max(0, reader.frame.height - readerScroll.contentView.bounds.height) * min(1, max(0, from.minY / height))
         readerScroll.contentView.scroll(to: NSPoint(x: 0, y: to))
         readerScroll.reflectScrolledClipView(readerScroll.contentView)
+    }
+
+    @objc private func scaleChanged() {
+        applySize()
+        if isMarkdown, mode != .edit { render() }
     }
 
     private func applySize() {
@@ -317,8 +318,6 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
     // MARK: Menu bar
 
     /// The same commands as in the browser window, with the meaning they have for text.
-    @objc func largerIcons(_ sender: Any?) { size += 1; applySize(); if mode != .edit { render() } }
-    @objc func smallerIcons(_ sender: Any?) { size -= 1; applySize(); if mode != .edit { render() } }
     @objc func filterFolder(_ sender: Any?) {
         if mode != .edit, let searchField { return searchField.beginSearchInteraction() }
         let find = NSMenuItem()
@@ -433,7 +432,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     // MARK: Toolbar
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.modeItem] + (side == nil ? [] : [Self.searchItem]) }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, ScaleControl.item] + (isMarkdown || side != nil ? [Self.modeItem] : []) + (side == nil ? [] : [Self.searchItem]) }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -445,6 +444,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
             searchField = item
             return item
         }
+        if id == ScaleControl.item { return ScaleControl.toolbarItem() }
         guard id == Self.modeItem else { return nil }
         let isTable = side != nil, look = sheet != nil ? text("Table") : text("Tree")
         func title(_ mode: Mode) -> String { isTable && mode != .both ? mode == .read ? look : text("Text") : mode.title }
@@ -461,9 +461,28 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     func controlTextDidChange(_ notification: Notification) {
         guard let field = notification.object as? NSSearchField else { return }
-        // Searching is for the table.
-        if mode == .edit, !field.stringValue.isEmpty { mode = .read; field.window?.makeFirstResponder(field) }
         side?.search = field.stringValue
+        if mode == .edit { findInText(field.stringValue, from: 0) }
+    }
+
+    /// Return goes on to the next place, ⇧ Return back.
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+        guard mode == .edit, let field = control as? NSSearchField, command == #selector(NSResponder.insertNewline(_:)) else { return false }
+        let here = editor.selectedRange()
+        if NSApp.currentEvent?.modifierFlags.contains(.shift) == true { findInText(field.stringValue, from: here.location, backwards: true) } else { findInText(field.stringValue, from: NSMaxRange(here)) }
+        return true
+    }
+
+    /// Selects the next place and shows it. Starts again at the other end.
+    func findInText(_ wanted: String, from start: Int, backwards: Bool = false) {
+        guard !wanted.isEmpty else { return }
+        let whole = editor.string as NSString, options: NSString.CompareOptions = backwards ? [.caseInsensitive, .diacriticInsensitive, .backwards] : [.caseInsensitive, .diacriticInsensitive]
+        var found = whole.range(of: wanted, options: options, range: backwards ? NSRange(location: 0, length: start) : NSRange(location: start, length: whole.length - start))
+        if found.location == NSNotFound { found = whole.range(of: wanted, options: options) }
+        guard found.location != NSNotFound else { return }
+        editor.setSelectedRange(found)
+        editor.scrollRangeToVisible(found)
+        editor.showFindIndicator(for: found)
     }
 
     @objc private func modeChosen(_ sender: NSSegmentedControl) { mode = Mode(rawValue: sender.selectedSegment) ?? .read }

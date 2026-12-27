@@ -5,6 +5,7 @@
 "%@ columns" = "%@ 列";
 "%@ encrypted" = "%@(已加密)";
 "%@ entries" = "%@ 项";
+"%@ File" = "%@ 文件";
 "%@ free of %@" = "%@ 可用,共 %@";
 "%@ glyphs" = "%@ 个字形";
 "%@ in total" = "共 %@";
@@ -29,7 +30,9 @@
 "About Cove" = "关于 Cove";
 "About rclone" = "关于 rclone";
 "Access key" = "访问密钥";
+"Actual Size" = "实际大小";
 "Add" = "添加";
+"Add a file type" = "添加文件类型";
 "Add Folder" = "添加文件夹";
 "Add Folder…" = "添加文件夹…";
 "Add Row Below" = "在下方添加行";
@@ -68,6 +71,7 @@
 "Check for Updates…" = "检查更新…";
 "Checking …" = "正在检查…";
 "Choose an App" = "选取 App";
+"Choose File Types…" = "选取文件类型…";
 "Clear" = "清空";
 "Click here to type a path" = "点按此处以键入路径";
 "Close" = "关闭";
@@ -211,6 +215,7 @@
 "Keep folders on top when sorting by name" = "按名称排序时将文件夹保持在顶部";
 "Keep this password somewhere safe. Without it, nobody can read these files again, not even you. To open the drive without asking, this Mac remembers it in rclone’s settings file." = "请妥善保管此密码。没有它,任何人(包括你自己)都无法再读取这些文件。为了无需询问即可打开磁盘,这台 Mac 会将密码保存在 rclone 的设置文件中。";
 "Kind" = "种类";
+"Larger" = "放大";
 "Larger Icons" = "放大图标";
 "Last Folder Used" = "上次使用的文件夹";
 "Last opened" = "上次打开时间";
@@ -339,8 +344,10 @@
 "Restore Default Favorites" = "恢复默认个人收藏";
 "Right-click an archive to unpack it or look inside, whatever is chosen here." = "无论此处如何选择，右键点按归档都可以解压缩或查看内容。";
 "S3 storage" = "S3 存储";
+"Scale" = "缩放";
 "Search" = "搜索";
-"Show settings files as a tree" = "以树状图显示设置文件";
+"Settings files also as a tree" = "设置文件也可用树状图显示";
+"Smaller" = "缩小";
 "SSD" = "SSD";
 "Save" = "存储";
 "Save Anyway" = "仍要存储";
@@ -381,10 +388,12 @@
 "Standard" = "标准";
 "Start At" = "起始编号";
 "Start Now" = "立即开始";
+"Start with the table, tree or preview" = "先显示表格、树状图或预览";
 "Stop and Quit" = "停止并退出";
 "Subfolders Too" = "包括子文件夹";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "关闭后,连按会用平常的 App 打开。“打开方式”始终提供两种选择。";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "关闭后，位置只是被隐藏，不会断开连接或删除任何内容。";
+"Switched off, every file opens as text to edit. The buttons at the top change the view." = "关闭时，所有文件都以可编辑的文本打开。用顶部按钮切换显示方式。";
 "Table" = "表格";
 "Tags" = "标签";
 "Terminal button beside the path" = "在路径旁显示“终端”按钮";
@@ -452,6 +461,7 @@
 "view only" = "仅查看";
 "Waiting for the copy before it" = "正在等待前一个拷贝完成";
 "Was in" = "原位置";
+"What a right-click offers under “New File”. Drag to change the order." = "右键“新建文件”中提供的类型。拖移可更改顺序。";
 "Where" = "位置";
 "Window" = "窗口";
 "Wink" = "眨眼";

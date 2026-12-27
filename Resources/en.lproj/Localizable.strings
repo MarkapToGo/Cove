@@ -5,6 +5,7 @@
 "%@ columns" = "%@ columns";
 "%@ encrypted" = "%@ encrypted";
 "%@ entries" = "%@ entries";
+"%@ File" = "%@ File";
 "%@ free of %@" = "%@ free of %@";
 "%@ glyphs" = "%@ glyphs";
 "%@ in total" = "%@ in total";
@@ -29,7 +30,9 @@
 "About Cove" = "About Cove";
 "About rclone" = "About rclone";
 "Access key" = "Access key";
+"Actual Size" = "Actual Size";
 "Add" = "Add";
+"Add a file type" = "Add a file type";
 "Add Folder" = "Add Folder";
 "Add Folder…" = "Add Folder…";
 "Add Row Below" = "Add Row Below";
@@ -68,6 +71,7 @@
 "Check for Updates…" = "Check for Updates…";
 "Checking …" = "Checking …";
 "Choose an App" = "Choose an App";
+"Choose File Types…" = "Choose File Types…";
 "Clear" = "Clear";
 "Click here to type a path" = "Click here to type a path";
 "Close" = "Close";
@@ -211,6 +215,7 @@
 "Keep folders on top when sorting by name" = "Keep folders on top when sorting by name";
 "Keep this password somewhere safe. Without it, nobody can read these files again, not even you. To open the drive without asking, this Mac remembers it in rclone’s settings file." = "Keep this password somewhere safe. Without it, nobody can read these files again, not even you. To open the drive without asking, this Mac remembers it in rclone’s settings file.";
 "Kind" = "Kind";
+"Larger" = "Larger";
 "Larger Icons" = "Larger Icons";
 "Last Folder Used" = "Last Folder Used";
 "Last opened" = "Last opened";
@@ -339,8 +344,10 @@
 "Restore Default Favorites" = "Restore Default Favorites";
 "Right-click an archive to unpack it or look inside, whatever is chosen here." = "Right-click an archive to unpack it or look inside, whatever is chosen here.";
 "S3 storage" = "S3 storage";
+"Scale" = "Scale";
 "Search" = "Search";
-"Show settings files as a tree" = "Show settings files as a tree";
+"Settings files also as a tree" = "Settings files also as a tree";
+"Smaller" = "Smaller";
 "SSD" = "SSD";
 "Save" = "Save";
 "Save Anyway" = "Save Anyway";
@@ -381,10 +388,12 @@
 "Standard" = "Standard";
 "Start At" = "Start At";
 "Start Now" = "Start Now";
+"Start with the table, tree or preview" = "Start with the table, tree or preview";
 "Stop and Quit" = "Stop and Quit";
 "Subfolders Too" = "Subfolders Too";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "Switched off, a double-click opens them in their usual app. “Open With” always offers both.";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "Switched off, a place is only hidden. Nothing is disconnected or deleted.";
+"Switched off, every file opens as text to edit. The buttons at the top change the view." = "Switched off, every file opens as text to edit. The buttons at the top change the view.";
 "Table" = "Table";
 "Tags" = "Tags";
 "Terminal button beside the path" = "Terminal button beside the path";
@@ -452,6 +461,7 @@
 "view only" = "view only";
 "Waiting for the copy before it" = "Waiting for the copy before it";
 "Was in" = "Was in";
+"What a right-click offers under “New File”. Drag to change the order." = "What a right-click offers under “New File”. Drag to change the order.";
 "Where" = "Where";
 "Window" = "Window";
 "Wink" = "Wink";

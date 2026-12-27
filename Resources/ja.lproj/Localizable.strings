@@ -5,6 +5,7 @@
 "%@ columns" = "%@列";
 "%@ encrypted" = "%@(暗号化)";
 "%@ entries" = "%@項目";
+"%@ File" = "%@ファイル";
 "%@ free of %@" = "空き%@/%@";
 "%@ glyphs" = "%@グリフ";
 "%@ in total" = "合計%@";
@@ -29,7 +30,9 @@
 "About Cove" = "Coveについて";
 "About rclone" = "rcloneについて";
 "Access key" = "アクセスキー";
+"Actual Size" = "実際のサイズ";
 "Add" = "追加";
+"Add a file type" = "ファイルの種類を追加";
 "Add Folder" = "フォルダを追加";
 "Add Folder…" = "フォルダを追加…";
 "Add Row Below" = "下に行を追加";
@@ -68,6 +71,7 @@
 "Check for Updates…" = "アップデートを確認…";
 "Checking …" = "確認中…";
 "Choose an App" = "アプリを選択";
+"Choose File Types…" = "ファイルの種類を選択…";
 "Clear" = "消去";
 "Click here to type a path" = "クリックしてパスを入力";
 "Close" = "閉じる";
@@ -211,6 +215,7 @@
 "Keep folders on top when sorting by name" = "名前順で並べるときフォルダを上に表示";
 "Keep this password somewhere safe. Without it, nobody can read these files again, not even you. To open the drive without asking, this Mac remembers it in rclone’s settings file." = "このパスワードは安全な場所に保管してください。なくすと、あなた自身を含め誰もファイルを読めなくなります。毎回確認せずに開けるよう、このMacはパスワードをrcloneの設定ファイルに保存します。";
 "Kind" = "種類";
+"Larger" = "拡大";
 "Larger Icons" = "アイコンを大きく";
 "Last Folder Used" = "最後に使ったフォルダ";
 "Last opened" = "最後に開いた日";
@@ -339,8 +344,10 @@
 "Restore Default Favorites" = "デフォルトの項目に戻す";
 "Right-click an archive to unpack it or look inside, whatever is chosen here." = "ここでの選択に関係なく、アーカイブを右クリックすると展開や中身の表示ができます。";
 "S3 storage" = "S3ストレージ";
+"Scale" = "倍率";
 "Search" = "検索";
-"Show settings files as a tree" = "設定ファイルをツリーで表示";
+"Settings files also as a tree" = "設定ファイルをツリーでも表示";
+"Smaller" = "縮小";
 "SSD" = "SSD";
 "Save" = "保存";
 "Save Anyway" = "このまま保存";
@@ -381,10 +388,12 @@
 "Standard" = "標準";
 "Start At" = "開始番号";
 "Start Now" = "今すぐ開始";
+"Start with the table, tree or preview" = "表、ツリー、プレビューから始める";
 "Stop and Quit" = "中止して終了";
 "Subfolders Too" = "サブフォルダも含める";
 "Switched off, a double-click opens them in their usual app. “Open With” always offers both." = "オフにすると、ダブルクリックで通常のアプリが開きます。「このアプリケーションで開く」ではいつでも両方選べます。";
 "Switched off, a place is only hidden. Nothing is disconnected or deleted." = "オフにした場所は非表示になるだけです。接続解除や削除はされません。";
+"Switched off, every file opens as text to edit. The buttons at the top change the view." = "オフの場合、すべてのファイルが編集用のテキストとして開きます。上のボタンで表示を切り替えます。";
 "Table" = "表";
 "Tags" = "タグ";
 "Terminal button beside the path" = "パスの横にターミナルボタンを表示";
@@ -452,6 +461,7 @@
 "view only" = "閲覧のみ";
 "Waiting for the copy before it" = "前のコピーの完了待ち";
 "Was in" = "元の場所";
+"What a right-click offers under “New File”. Drag to change the order." = "右クリックの「新規ファイル」に表示される項目です。ドラッグして順番を変更できます。";
 "Where" = "場所";
 "Window" = "ウインドウ";
 "Wink" = "ウインク";

@@ -59,7 +59,7 @@ final class TreeSide: NSObject, TextSide, NSOutlineViewDataSource, NSOutlineView
     private var editing: (field: NSTextField, item: TreeItem, old: String)?
     private var clicked: TreeItem?
 
-    var size: CGFloat = 13 { didSet { if size != oldValue { view.rowHeight = (size * 1.75).rounded(); view.reloadData() } } }
+    var size: CGFloat = 13 { didSet { if size != oldValue { endEditing(); view.scale(from: oldValue, to: size) { $0 === view.outlineTableColumn } } } }
     var search = "" { didSet { if search != oldValue { look() } } }
 
     /// While something is being typed in the text, the last tree that made sense stays.

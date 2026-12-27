@@ -210,9 +210,9 @@ extension AppTests {
 
         @Test func appIconsAndTemplatesAreThere() throws {
             for icon in AppIcon.allCases { #expect(icon.dockPicture?.isValid == true && icon.preview?.isValid == true, "\(icon.rawValue)") }
-            for kind in NewFile.allCases {
+            for kind in NewFile.standard {
                 // Office files are archives, the others are really empty.
-                #expect([.plain, .markdown].contains(kind) ? kind.contents.isEmpty : kind.contents.starts(with: Data("PK".utf8)), "\(kind.rawValue)")
+                #expect([.plain, .markdown].contains(kind) ? kind.contents.isEmpty : kind.contents.starts(with: Data("PK".utf8)), "\(kind.ending)")
             }
         }
 
