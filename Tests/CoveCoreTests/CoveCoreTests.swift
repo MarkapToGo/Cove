@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import CoveCore
 
@@ -57,6 +58,24 @@ struct ReaderTests {
         #expect(names.contains("TextEdit.app"))
         #expect(names.filter { $0 == "Utilities" }.count == 1, "nothing is listed twice")
         #expect(Set(names).count == names.count)
+    }
+
+    /// The search has to find what the list shows, by the name it shows.
+    @Test func searchFindsWhatTheListShows() throws {
+        func find(_ folder: URL, _ words: String, isDeep: Bool) -> [String] {
+            let found = Mutex<[String]>([])
+            FolderSearch.find(in: folder, isDeep: isDeep, includeHidden: false, cancellation: .init(), matches: NameMatch.filter(words, tags: [])) { more in found.withLock { $0 += more.map(\.item.url.path) } }
+            return found.withLock { $0 }
+        }
+        let apps = URL(filePath: "/Applications", directoryHint: .isDirectory)
+        #expect(find(apps, "textedit", isDeep: false) == ["/System/Applications/TextEdit.app"])
+        #expect(find(apps, "terminal", isDeep: true).contains("/System/Applications/Utilities/Terminal.app"))
+        #expect(!find(apps, "utilities", isDeep: true).contains("/System/Applications/Utilities"), "nothing is found twice")
+        // Folders can have another name in each language, as "Pictures" is called "Bilder".
+        let box = try Sandbox(), folder = try box.folder("Pictures.localized"), words = try box.folder("Pictures.localized/.localized")
+        try Data("\"Pictures\" = \"Bilder\";".utf8).write(to: words.appending(path: "en.strings"))
+        #expect(DirectoryReader.item(at: folder)?.name == "Bilder")
+        for isDeep in [false, true] { for name in ["bilder", "pictures"] { #expect(find(box.url, name, isDeep: isDeep).map { ($0 as NSString).lastPathComponent } == ["Pictures.localized"]) } }
     }
 
     @Test func hiddenFilesOnlyWhenAsked() throws {

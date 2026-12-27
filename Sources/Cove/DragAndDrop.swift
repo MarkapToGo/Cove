@@ -112,14 +112,10 @@ final class DropRules {
     }
 
     private func look(at folder: URL) -> (allowed: Bool, sameFolder: Bool, sameDisk: Bool) {
-        func disk(_ url: URL) -> (any NSObjectProtocol)? {
-            (try? url.resourceValues(forKeys: [.volumeIdentifierKey]))?.volumeIdentifier
-        }
-        let target = disk(folder)
-        return (
+        (
             allowed: !urls.contains { FileOperations.isSameOrInside(folder, $0) },
             sameFolder: urls.allSatisfy { $0.deletingLastPathComponent().standardizedFileURL.path == folder.standardizedFileURL.path },
-            sameDisk: target.map { target in urls.allSatisfy { disk($0)?.isEqual(target) == true } } ?? false
+            sameDisk: FileOperations.areOnDisk(of: folder, urls)
         )
     }
 }

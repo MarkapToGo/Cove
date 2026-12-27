@@ -217,11 +217,15 @@ struct FileOperationsTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["COVE_OTHER_DISK"] != nil))
     func betweenDisks() throws {
         let disk = URL(filePath: ProcessInfo.processInfo.environment["COVE_OTHER_DISK"]!)
-        for move in [false, true] {
+        // The last time through a link on this disk, as with a Downloads folder that was moved to another one.
+        for (move, isLinked) in [(false, false), (true, false), (true, true)] {
             for choice in [FileOperations.Choice.keepBoth, .replace] {
                 let bench = try Workbench()
-                let there = disk.appending(path: UUID().uuidString)
-                try FileManager.default.createDirectory(at: there, withIntermediateDirectories: true)
+                let real = disk.appending(path: UUID().uuidString), link = FileManager.default.temporaryDirectory.appending(path: "CoveLink-\(UUID().uuidString)")
+                try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+                try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+                defer { try? FileManager.default.removeItem(at: link) }
+                let there = isLinked ? link : real
                 let file = try bench.file("a.txt", "neu")
                 try bench.file("Ordner/innen/tief.txt", "tief")
                 try Data("alt".utf8).write(to: there.appending(path: "a.txt"))
@@ -242,6 +246,15 @@ struct FileOperationsTests {
                 #expect(left == ["a.txt"], "\(left)")
             }
         }
+    }
+
+    /// The disk behind the link counts, or moving there would fail. "/dev" is always one of its own.
+    @Test func linkToAnotherDisk() throws {
+        let bench = try Workbench(), file = try bench.file("a.txt", "x"), link = bench.root.appending(path: "link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: URL(filePath: "/dev"))
+        #expect(FileOperations.areOnDisk(of: bench.root, [file, link]))
+        #expect(!FileOperations.areOnDisk(of: link, [file]) && FileOperations.areOnDisk(of: link, [URL(filePath: "/dev/null")]))
+        #expect(FileOperations.takesTime([file], to: link, move: true) && !FileOperations.takesTime([file], to: bench.root, move: true))
     }
 
     @Test func duplicates() throws {

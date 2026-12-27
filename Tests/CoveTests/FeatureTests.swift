@@ -94,6 +94,12 @@ extension AppTests.PasteTests {
         let found = Set(list.shownRoot.map(\.url.path))
         list.endSearch()
         #expect(list.shownRoot.count == 3 && list.shownRoot.count { found.contains($0.url.path) } == 2)
+        // Apple's own apps lie somewhere else, but are shown and found beside the others.
+        controller.go(to: URL(filePath: "/Applications", directoryHint: .isDirectory))
+        list.filter = "terminal.app"
+        try await wait { !list.isSearching && list.shownRoot.contains { $0.url.path == "/System/Applications/Utilities/Terminal.app" } }
+        let row = try #require(list.shownRoot.firstIndex { $0.url.lastPathComponent == "Terminal.app" })
+        #expect((list.outline.view(atColumn: list.outline.column(withIdentifier: .init("where")), row: row, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue == "Utilities")
     }
 
     /// Typed before a slow folder is there, the search still goes further down.

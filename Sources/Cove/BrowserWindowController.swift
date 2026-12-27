@@ -590,7 +590,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
 
     @objc func quickJump(_ sender: Any?) {
         guard let window else { return }
-        let nearby = list.allItems.filter(\.isFolder).map(\.url)
+        let nearby = list.allItems.filter(\.isFolder).map { ($0.name, $0.url) }
         QuickJump.shared.open(over: window, folder: history.current, nearby: nearby, places: sidebar.places) { [weak self] url, inTab in
             if inTab { self?.onOpenInTabs?([url]) } else { self?.go(to: url); self?.focusFiles() }
         }

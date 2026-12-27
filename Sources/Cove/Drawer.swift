@@ -126,7 +126,8 @@ final class RenamePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     private var scroll = NSScrollView()
 
     private var items: [FileItem] = []
-    private var otherNames: Set<String> = []
+    /// What is in the folder and stays as it is, with the path.
+    private var others: Set<String> = []
     private(set) var newNames: [String] = []
     private var bad: Set<Int> = []
 
@@ -170,12 +171,14 @@ final class RenamePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
     func show(_ selected: [FileItem], in all: [FileItem]) {
         items = selected
         let chosen = Set(selected.map(\.url))
-        otherNames = Set(all.filter { !chosen.contains($0.url) }.map { Self.realName($0).lowercased() })
+        others = Set(all.filter { !chosen.contains($0.url) }.map { Self.place($0, Self.realName($0)) })
         update()
     }
 
     /// The name on disk, which is what gets changed. The list may hide endings.
     private static func realName(_ item: FileItem) -> String { item.url.lastPathComponent.replacing(":", with: "/") }
+    /// Found files can be in many folders. The same name is only a problem in the same one.
+    private static func place(_ item: FileItem, _ name: String) -> String { (item.url.deletingLastPathComponent().path + "\0" + name).lowercased() }
 
     @objc private func kindChosen(_ sender: Any?) {
         let titles = [("Find", "Replace With"), ("Before Name", "After Name"), ("Name", "Start At")][kind.indexOfSelectedItem]
@@ -206,10 +209,9 @@ final class RenamePanel: NSView, NSTableViewDataSource, NSTableViewDelegate, NST
         // Numbering with an empty name would throw all names away. Wait until there is one.
         let isWaiting = kind.indexOfSelectedItem == 2 && first.isEmpty
         newNames = isWaiting ? names : rule.newNames(for: items.map { (Self.realName($0), $0.isFolder) })
-        let counts = Dictionary(newNames.map { ($0.lowercased(), 1) }, uniquingKeysWith: +)
+        let places = zip(items, newNames).map(Self.place), counts = Dictionary(places.map { ($0, 1) }, uniquingKeysWith: +)
         bad = Set(newNames.indices.filter {
-            let key = newNames[$0].lowercased()
-            return counts[key]! > 1 || otherNames.contains(key) || newNames[$0].isEmpty || newNames[$0].contains(":")
+            counts[places[$0]]! > 1 || others.contains(places[$0]) || newNames[$0].isEmpty || newNames[$0].contains(":")
         })
         let changed = zip(names, newNames).filter { $0 != $1 }.count
         button.title = changed == 1 ? text("Rename 1 Item") : text("Rename %lld Items", Int64(changed))

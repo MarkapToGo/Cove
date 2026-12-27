@@ -114,6 +114,27 @@ extension AppTests.PasteTests {
         try await wait { (try? names()) == ["a.txt", "b.txt"] && idle() }
     }
 
+    /// Found files can have the same name, as each is in a folder of its own.
+    @Test func renamesEqualNamesInDifferentFolders() async throws {
+        defer { cleanUp() }
+        try Data().write(to: root.appending(path: "a neu.txt"))
+        let list = controller.list, panel = controller.drawer.rename
+        list.mode = .list
+        controller.go(to: root)
+        try await wait { list.allItems.count == 4 }
+        list.filter = "a.txt"
+        list.searchesSubfolders = true
+        try await wait { !list.isSearching && list.shownRoot.count == 2 }
+        list.outline.selectAll(nil)
+        controller.openRename(nil)
+        panel.fields[0].stringValue = "a"
+        panel.fields[1].stringValue = "a neu"
+        panel.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+        #expect(panel.newNames == ["a neu.txt", "a neu.txt"] && panel.button.isEnabled)
+        _ = panel.control(panel.fields[1], textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:)))
+        try await wait { ["Quelle", "Ziel"].allSatisfy { FileManager.default.fileExists(atPath: root.appending(path: $0 + "/a neu.txt").path) } && FileChanges.shared.activities.isEmpty }
+    }
+
     @Test func folderSizesInTheDrawer() async throws {
         defer { cleanUp() }
         try Data(count: 5000).write(to: root.appending(path: "Quelle/groß.bin"))
@@ -132,12 +153,15 @@ extension AppTests.PasteTests {
         defer { NSApp.mainMenu = before }
         var went: [URL] = []
         let jump = QuickJump.shared
-        jump.open(over: window, folder: root, nearby: [root.appending(path: "Quelle")], places: [("Schreibtisch", .desktopDirectory)]) { url, _ in went.append(url) }
+        jump.open(over: window, folder: root, nearby: [("Brunnen", root.appending(path: "Quelle"))], places: [("Schreibtisch", .desktopDirectory)]) { url, _ in went.append(url) }
         func field(in view: NSView) -> NSTextField? { view.subviews.lazy.compactMap { ($0 as? NSTextField).flatMap { $0.isEditable ? $0 : nil } ?? field(in: $0) }.first }
         let input = try #require(window.childWindows?.first?.contentView.flatMap(field))
-        input.stringValue = "quel"
-        jump.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
-        #expect(jump.shown.first?.title == "Quelle")
+        // Some folders are shown with a translated name. Both names find them.
+        for typed in ["brunn", "quel"] {
+            input.stringValue = typed
+            jump.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification))
+            #expect(jump.shown.first?.title == "Brunnen")
+        }
         _ = jump.control(input, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:)))
         #expect(went.map(\.lastPathComponent) == ["Quelle"] && window.childWindows?.isEmpty != false)
     }

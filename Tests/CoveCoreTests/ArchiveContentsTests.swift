@@ -52,6 +52,24 @@ struct ArchiveContentsTests {
         FileOperations.discardTemporaryFolder(looked.deletingLastPathComponent())
     }
 
+    /// Some programs begin names with a slash. Those files can be taken out too, and land where they should.
+    @Test func namesWithASlashInFront() throws {
+        let root = try FileOperations.makeTemporaryFolder(), archive = root.appending(path: "x.tar"), process = Process()
+        defer { FileOperations.discardTemporaryFolder(root) }
+        for name in ["eins", "zwei"] { try Data(name.utf8).write(to: root.appending(path: name)) }
+        let one = URL(filePath: DirectoryReader.canonicalPath(root)).appending(path: "eins").path
+        process.executableURL = URL(filePath: "/usr/bin/bsdtar")
+        process.arguments = ["-cPf", archive.path, "-C", root.path, one, "zwei"]
+        try process.run(); process.waitUntilExit()
+        let paths = [String(one.dropFirst()), "zwei"], first = try #require(paths[0].split(separator: "/").first)
+        #expect(try FileOperations.contents(of: archive).map(\.name) == [String(first), "zwei"])
+        let files = try FileOperations.takeOut(paths, from: archive), folder = files[1].deletingLastPathComponent()
+        defer { FileOperations.discardTemporaryFolder(folder) }
+        #expect(try files.map { try String(contentsOf: $0, encoding: .utf8) } == ["eins", "zwei"])
+        #expect(files[0].path == folder.path + one)
+        #expect(throws: FileOperations.Problem.archiveUnreadable) { try FileOperations.takeOut(["drei"], from: archive) }
+    }
+
     @Test func notesOfFinderAreLeftOut() throws {
         let list = "#mtree\n./a time=1.5 type=dir\n./a/._x time=1.0 type=file size=9\n./__MACOSX/a/._x type=file size=9\nb/c/d\\040e.txt type=file size=3\n"
         let items = try ArchiveItem.tree(fromList: list)

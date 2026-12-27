@@ -54,6 +54,8 @@ final class QuickJump: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NST
         let image: NSImage?
         let target: Target
         let bonus: Int
+        /// The name on disk, where the shown one is a translation.
+        var other: String?
     }
 
     private final class Panel: NSPanel {
@@ -76,7 +78,7 @@ final class QuickJump: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NST
 
     // MARK: Opening and closing
 
-    func open(over window: NSWindow, folder: URL, nearby: [URL], places: [(String, URL)], onGo: @escaping (URL, Bool) -> Void) {
+    func open(over window: NSWindow, folder: URL, nearby: [(String, URL)], places: [(String, URL)], onGo: @escaping (URL, Bool) -> Void) {
         if panel?.isVisible == true { close(); return }
         // Ask the menus now, while the browser window is still in front.
         let commands = Self.commands()
@@ -91,7 +93,7 @@ final class QuickJump: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NST
         }
         known = folders(places, 60)
         known += folders(RecentFolders.all.map { (FileManager.default.displayName(atPath: $0.path), $0) }, 40)
-        known += folders(nearby.map { ($0.lastPathComponent, $0) }, 50)
+        known += folders(nearby, 50)
         known += commands
         found = []
         field.stringValue = ""
@@ -116,7 +118,7 @@ final class QuickJump: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NST
 
     private static func entry(_ url: URL, title: String, bonus: Int) -> Entry {
         let path = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
-        return Entry(title: title, detail: path, image: NSWorkspace.shared.icon(for: .folder), target: .folder(url), bonus: bonus)
+        return Entry(title: title, detail: path, image: NSWorkspace.shared.icon(for: .folder), target: .folder(url), bonus: bonus, other: url.lastPathComponent)
     }
 
     private static func commands() -> [Entry] {
@@ -213,21 +215,22 @@ final class QuickJump: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NST
     @objc private func startSearch() {
         let query = field.stringValue.trimmingCharacters(in: .whitespaces)
         guard query.count > 1, !query.contains("/") else { return }
-        search.predicate = NSPredicate(format: "kMDItemContentType == 'public.folder' && kMDItemFSName CONTAINS[cd] %@", query)
+        search.predicate = NSPredicate(format: "kMDItemContentType == 'public.folder' && (kMDItemFSName CONTAINS[cd] %@ || kMDItemDisplayName CONTAINS[cd] %@)", query, query)
         search.searchScopes = [NSMetadataQueryLocalComputerScope]
         search.start()
     }
 
     @objc private func searchFinished() {
         search.stop()
-        let paths = (0..<min(search.resultCount, 5000)).compactMap { (search.result(at: $0) as? NSMetadataItem)?.value(forAttribute: NSMetadataItemPathKey) as? String }
+        let items = (0..<min(search.resultCount, 5000)).compactMap { search.result(at: $0) as? NSMetadataItem }
+        let paths = items.compactMap { item in (item.value(forAttribute: NSMetadataItemPathKey) as? String).map { (path: $0, item: item) } }
         let hidden = [NSHomeDirectory() + "/Library/", "/Library/", "/System/", "/usr/", "/opt/", "/private/"]
         let old = Set(known.compactMap { if case .folder(let url) = $0.target { url.standardizedFileURL.path } else { nil } })
         // Insides of apps, code packages and the system are not places people look for.
-        found = paths.filter { path in
+        found = paths.filter { path, _ in
             !old.contains(path) && !hidden.contains(where: path.hasPrefix) && !["/.", ".app/", "/node_modules/", "/Library/Caches/"].contains(where: path.contains)
         }
-            .prefix(400).map { Self.entry(URL(filePath: $0, directoryHint: .isDirectory), title: ($0 as NSString).lastPathComponent, bonus: 0) }
+            .prefix(400).map { Self.entry(URL(filePath: $0, directoryHint: .isDirectory), title: $1.value(forAttribute: NSMetadataItemDisplayNameKey) as? String ?? ($0 as NSString).lastPathComponent, bonus: 0) }
         update()
     }
 
@@ -237,7 +240,7 @@ final class QuickJump: NSObject, NSTextFieldDelegate, NSTableViewDataSource, NST
         if query.trimmingCharacters(in: .whitespaces).isEmpty {
             shown = Array(known.filter { if case .folder = $0.target { true } else { false } }.prefix(40))
         } else {
-            let scored = (known + found).compactMap { entry in NameMatch.score(query, entry.title).map { (entry, $0 + entry.bonus) } }
+            let scored = (known + found).compactMap { entry in [entry.title, entry.other].compactMap { $0.flatMap { NameMatch.score(query, $0) } }.max().map { (entry, $0 + entry.bonus) } }
             shown = scored.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.detail.count < $1.0.detail.count }.prefix(60).map(\.0)
             if query.hasPrefix("/") || query.hasPrefix("~"), let url = TypedPath.url(query, in: folder), let target = DirectoryReader.folderTarget(of: url) {
                 shown.insert(Self.entry(target, title: target.path(percentEncoded: false), bonus: 0), at: 0)

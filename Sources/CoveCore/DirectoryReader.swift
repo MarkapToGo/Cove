@@ -57,7 +57,7 @@ public enum DirectoryReader {
     }
 
     /// Apple's own apps live on the sealed system disk. Finder shows them together with yours, and so does Cove.
-    private static func systemCounterpart(of folder: URL) -> URL? {
+    static func systemCounterpart(of folder: URL) -> URL? {
         switch folder.standardizedFileURL.path {
         case "/Applications": URL(filePath: "/System/Applications", directoryHint: .isDirectory)
         case "/Applications/Utilities": URL(filePath: "/System/Applications/Utilities", directoryHint: .isDirectory)
@@ -73,6 +73,12 @@ public enum DirectoryReader {
         }
         // The Mac stores a slash in a name as a colon.
         return url.lastPathComponent.replacing(":", with: "/")
+    }
+
+    /// The name in the language of the user, for the few folders and apps that have one. Cheap for all others.
+    static func translatedName(of folder: URL) -> String? {
+        guard ["app", "localized"].contains(folder.pathExtension.lowercased()) || access(folder.appending(path: ".localized").path(percentEncoded: false), F_OK) == 0 else { return nil }
+        return (try? folder.resourceValues(forKeys: [.localizedNameKey]))?.localizedName
     }
 
     static func describe(_ url: URL) -> String {

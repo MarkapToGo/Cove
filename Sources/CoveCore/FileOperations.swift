@@ -353,11 +353,20 @@ public struct FileOperations: Sendable {
     /// Unpacks only some items, into a temporary folder. The results are in the order of the paths. Blocking.
     /// Copies for looking at can't be changed, so nobody writes into one and loses it.
     public static func takeOut(_ paths: [String], from archive: URL, forLooking: Bool = false, cancellation: Cancellation = .init()) throws -> [URL] {
-        let folder = try makeTemporaryFolder()
+        var folder = try makeTemporaryFolder()
         do {
             // Names are patterns here, so their special letters need a mark.
-            let patterns = paths.map { $0.replacing(/[\\*?\[\]]/) { "\\" + $0.output } }
-            try pack(["-xf", path(archive), "-C", path(folder), "--"] + patterns, cancellation)
+            var patterns = paths.map { $0.replacing(/[\\*?\[\]]/) { "\\" + $0.output } }
+            func take() throws { try pack(["-xf", path(archive), "-C", path(folder), "--"] + patterns, cancellation) }
+            do { try take() } catch Problem.archiveUnreadable {
+                // Some programs begin names with a slash. It is not shown and never followed, but asked for it has to be.
+                let missing = paths.indices.filter { !exists(folder.appending(path: paths[$0])) }
+                guard !missing.isEmpty else { throw Problem.archiveUnreadable }
+                for index in missing { patterns[index] = "/" + patterns[index] }
+                discardTemporaryFolder(folder)
+                folder = try makeTemporaryFolder()
+                try take()
+            }
             passOnQuarantine(from: archive, to: folder)
             let items = paths.map { folder.appending(path: $0) }
             guard items.allSatisfy(exists) else { throw Problem.archiveUnreadable }
@@ -658,9 +667,15 @@ public struct FileOperations: Sendable {
 
     /// Whether bytes really have to be copied. Moving on one disk and cloning are done at once.
     public static func takesTime(_ urls: [URL], to folder: URL, move: Bool) -> Bool {
-        guard let target = device(folder) else { return false }
+        guard let target = disk(of: folder) else { return false }
         if urls.contains(where: { device($0) != target }) { return true }
-        return !move && (try? folder.resourceValues(forKeys: [.volumeSupportsFileCloningKey]))?.volumeSupportsFileCloning != true
+        return !move && (try? folder.resolvingSymlinksInPath().resourceValues(forKeys: [.volumeSupportsFileCloningKey]))?.volumeSupportsFileCloning != true
+    }
+
+    /// Whether moving them there needs no copying.
+    public static func areOnDisk(of folder: URL, _ urls: [URL]) -> Bool {
+        guard let target = disk(of: folder) else { return false }
+        return urls.allSatisfy { device($0) == target }
     }
 
     /// Counts beside the copying, so that nothing has to wait for it.
@@ -753,7 +768,7 @@ public struct FileOperations: Sendable {
         }
         if sameFolder { names.removeFirst() }
 
-        let staysOnDisk = Self.device(source) == Self.device(folder)
+        let staysOnDisk = Self.device(source) == Self.disk(of: folder)
         // Copy first, so a failed copy leaves everything as it was.
         let item = move && staysOnDisk ? source : try makePartialCopy(of: source, in: folder, cancellation)
         let isPartial = item != source
@@ -789,7 +804,7 @@ public struct FileOperations: Sendable {
         let folder = target.deletingLastPathComponent()
         guard Self.exists(source) else { throw Self.error(ENOENT, source) }
         guard !Self.exists(target) || Self.differsOnlyInCase(source, target) else { throw Problem.nameTaken }
-        if Self.device(source) == Self.device(folder) {
+        if Self.device(source) == Self.disk(of: folder) {
             try Self.moveWithoutOverwriting(source, to: target)
         } else {
             let partial = try makePartialCopy(of: source, in: folder, Cancellation())
@@ -973,6 +988,8 @@ public struct FileOperations: Sendable {
     }
 
     private static func device(_ url: URL) -> dev_t? { info(url)?.st_dev }
+    /// Where things put into a folder end up. A link can lead to another disk.
+    private static func disk(of folder: URL) -> dev_t? { identity(path(folder))?.0 }
 
     private static func isSame(_ a: URL, _ b: URL) -> Bool {
         guard let a = identity(path(a)), let b = identity(path(b)) else { return false }

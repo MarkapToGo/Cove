@@ -18,7 +18,7 @@ public enum FolderSearch {
         if !includeHidden { options.insert(.skipsHiddenFiles) }
         if !isDeep { options.insert(.skipsSubdirectoryDescendants) }
         // Inside a linked folder, files are named by their real place, as in the list.
-        guard let walk = FileManager.default.enumerator(at: DirectoryReader.behindLink(folder), includingPropertiesForKeys: [.isDirectoryKey], options: options) else { return }
+        let own = DirectoryReader.behindLink(folder), system = DirectoryReader.systemCounterpart(of: folder)
         // Those still to be read inside wait here with the others, so all keep their order.
         var batch: [(url: URL, isNamed: Bool)] = [], count = 0, kinds: [String: String] = [:]
         var last = ContinuousClock.now
@@ -45,12 +45,19 @@ public enum FolderSearch {
             }
             if !result.isEmpty, !cancellation.isCancelled { found(result) }
         }
-        while !cancellation.isCancelled, count < limit, let url = walk.nextObject() as? URL {
-            // Listing a folder that is only in the cloud would download its contents.
-            if url.hasDirectoryPath, FolderSize.isOnlyInCloud(url) { walk.skipDescendants() }
-            let isNamed = matches(url.lastPathComponent.replacing(":", with: "/"), url)
-            if isNamed || inside != nil && !url.hasDirectoryPath && mayRead(url) { batch.append((url, isNamed)) }
-            if batch.count >= 100 || (!batch.isEmpty && last.duration(to: .now) > .milliseconds(200)) { flush() }
+        for start in [own, system].compactMap(\.self) {
+            guard let walk = FileManager.default.enumerator(at: start, includingPropertiesForKeys: [.isDirectoryKey], options: options) else { continue }
+            while !cancellation.isCancelled, count < limit, let url = walk.nextObject() as? URL {
+                // Apple's own apps are looked through too, as in the list. What is in both places is found once.
+                if start == system, FileOperations.exists(own.appending(path: url.pathComponents.suffix(walk.level).joined(separator: "/"))) { continue }
+                // Listing a folder that is only in the cloud would download its contents.
+                let isAway = url.hasDirectoryPath && FolderSize.isOnlyInCloud(url)
+                if isAway { walk.skipDescendants() }
+                // The list shows "Bilder" for "Pictures", so both names count.
+                let isNamed = matches(url.lastPathComponent.replacing(":", with: "/"), url) || url.hasDirectoryPath && !isAway && DirectoryReader.translatedName(of: url).map { matches($0, url) } == true
+                if isNamed || inside != nil && !url.hasDirectoryPath && mayRead(url) { batch.append((url, isNamed)) }
+                if batch.count >= 100 || (!batch.isEmpty && last.duration(to: .now) > .milliseconds(200)) { flush() }
+            }
         }
         if !cancellation.isCancelled { flush() }
     }

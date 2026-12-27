@@ -542,7 +542,10 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
 
     /// The folder of a found item, seen from the folder that is searched.
     private func location(of url: URL) -> String {
-        let folder = url.deletingLastPathComponent().standardizedFileURL.path, base = searchBase == "/" ? "/" : searchBase + "/"
+        var folder = url.deletingLastPathComponent().standardizedFileURL.path
+        let base = searchBase == "/" ? "/" : searchBase + "/"
+        // Apple's own apps are shown together with yours.
+        if base.hasPrefix("/Applications/"), folder.hasPrefix("/System/Applications/") { folder.removeFirst("/System".count) }
         return folder.hasPrefix(base) && folder != base ? String(folder.dropFirst(base.count)) : text("This Folder")
     }
 
