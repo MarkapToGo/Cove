@@ -17,9 +17,8 @@ public enum FolderSearch {
         var options: FileManager.DirectoryEnumerationOptions = [.skipsPackageDescendants]
         if !includeHidden { options.insert(.skipsHiddenFiles) }
         if !isDeep { options.insert(.skipsSubdirectoryDescendants) }
-        // macOS doesn't go through a folder that is a link itself. What is found there still gets the place that was asked for.
-        let isLink = (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true
-        guard let walk = FileManager.default.enumerator(at: isLink ? folder.resolvingSymlinksInPath() : folder, includingPropertiesForKeys: [.isDirectoryKey], options: options) else { return }
+        // Inside a linked folder, files are named by their real place, as in the list.
+        guard let walk = FileManager.default.enumerator(at: DirectoryReader.behindLink(folder), includingPropertiesForKeys: [.isDirectoryKey], options: options) else { return }
         // Those still to be read inside wait here with the others, so all keep their order.
         var batch: [(url: URL, isNamed: Bool)] = [], count = 0, kinds: [String: String] = [:]
         var last = ContinuousClock.now
@@ -46,8 +45,7 @@ public enum FolderSearch {
             }
             if !result.isEmpty, !cancellation.isCancelled { found(result) }
         }
-        while !cancellation.isCancelled, count < limit, var url = walk.nextObject() as? URL {
-            if isLink { url = folder.appending(path: url.pathComponents.suffix(walk.level).joined(separator: "/"), directoryHint: url.hasDirectoryPath ? .isDirectory : .notDirectory) }
+        while !cancellation.isCancelled, count < limit, let url = walk.nextObject() as? URL {
             // Listing a folder that is only in the cloud would download its contents.
             if url.hasDirectoryPath, FolderSize.isOnlyInCloud(url) { walk.skipDescendants() }
             let isNamed = matches(url.lastPathComponent.replacing(":", with: "/"), url)

@@ -126,6 +126,8 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
         editor.isAutomaticDashSubstitutionEnabled = false
         editor.isAutomaticTextReplacementEnabled = false
         editor.isAutomaticSpellingCorrectionEnabled = false
+        // Otherwise a pasted word brings a space along, and a deleted one takes a space with it, even from the indent.
+        editor.smartInsertDeleteEnabled = false
         editor.setAccessibilityLabel(url.lastPathComponent)
         reader.isEditable = false
         reader.delegate = self
@@ -341,7 +343,8 @@ final class TextEditorController: ScaledWindowController, NSWindowDelegate, NSTe
     func undoManager(for view: NSTextView) -> UndoManager? { history }
 
     /// Compares the text itself, so typing something and taking it back counts as no change.
-    var hasChanges: Bool { !isDiscarded && editor.string != file.text }
+    /// Sign by sign: to Swift, "ü" is the same as "u" with two dots put on it.
+    var hasChanges: Bool { !isDiscarded && !(editor.string as NSString).isEqual(to: file.text) }
     private var isDiscarded = false
     func takeBackDiscarding() { isDiscarded = false; showChanges() }
 

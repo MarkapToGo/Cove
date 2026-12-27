@@ -155,7 +155,19 @@ final class ArchiveWindowController: NSWindowController, NSWindowDelegate, NSOut
     private var selected: [ArchiveItem] { outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? ArchiveItem } }
 
     /// Without what lies in a selected folder anyway.
-    private func top(_ items: [ArchiveItem]) -> [ArchiveItem] { items.filter { item in !items.contains { $0 !== item && item.path.hasPrefix($0.path + "/") } } }
+    /// Asks for the folders above each one: comparing all with all takes seconds with thousands of files.
+    static func top(_ items: [ArchiveItem]) -> [ArchiveItem] {
+        let paths = Set(items.map(\.path))
+        return items.filter { item in
+            var above = Substring(item.path)
+            while let end = above.lastIndex(of: "/") {
+                above = above[..<end]
+                if paths.contains(String(above)) { return false }
+            }
+            return true
+        }
+    }
+    private func top(_ items: [ArchiveItem]) -> [ArchiveItem] { Self.top(items) }
 
     private func showState() {
         if isBusy { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }

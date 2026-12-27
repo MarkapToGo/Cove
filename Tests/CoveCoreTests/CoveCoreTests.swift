@@ -65,6 +65,14 @@ struct ReaderTests {
         try box.file("plain")
         #expect(try DirectoryReader.read(box.url).count == 1)
         #expect(try DirectoryReader.read(box.url, includeHidden: true).count == 2)
+        // Through a link it is the same, also in the thorough way, and also what is said about a closed folder.
+        let real = try box.folder("Echt"), link = box.url.appending(path: "Link")
+        try Data().write(to: real.appending(path: "a.txt"))
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        #expect(try DirectoryReader.read(link).map(\.url.path) == DirectoryReader.readOneByOne(link, includeHidden: false).map(\.url.path))
+        chmod(real.path, 0)
+        defer { chmod(real.path, 0o700) }
+        #expect(throws: CocoaError(.fileReadNoPermission)) { do { _ = try DirectoryReader.read(link) } catch { throw CocoaError((error as! CocoaError).code) } }
     }
 
     @Test func emptyMissingAndForbiddenFolders() throws {

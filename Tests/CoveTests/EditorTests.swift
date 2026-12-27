@@ -70,6 +70,29 @@ extension AppTests.PasteTests {
         #expect(await !TextEditors.shared.show(root.appending(path: "gibt es nicht"), beside: nil))
     }
 
+    /// Signs that only look the same are a change too, and pasting or deleting a word leaves the spaces around it alone.
+    @Test func keepsExactlyWhatWasTyped() async throws {
+        defer { cleanUp() }
+        let url = root.appending(path: "genau.yaml"), old = "name: fu\u{308}r\n  key: my_ x\n"
+        try Data(old.utf8).write(to: url)
+        #expect(await TextEditors.shared.show(url, beside: nil))
+        let editor = try #require(TextEditors.shared.open.first { $0.url == url })
+        editor.editor.insertText("\u{fc}", replacementRange: (editor.editor.string as NSString).range(of: "u\u{308}", options: .literal))
+        #expect(editor.hasChanges)
+        #expect(await editor.save())
+        let saved = try Data(contentsOf: url)
+        #expect(saved == Data("name: f\u{fc}r\n  key: my_ x\n".utf8))
+
+        let view = editor.editor, board = NSPasteboard(name: .init("cove-tests-word"))
+        defer { board.releaseGlobally(); editor.window?.close() }
+        board.clearContents()
+        view.setSelectedRange((view.string as NSString).range(of: "key"))
+        view.selectWord(nil)
+        #expect(view.writeSelection(to: board, types: view.writablePasteboardTypes))
+        view.setSelectedRange(NSRange(location: NSMaxRange((view.string as NSString).range(of: "my_")), length: 0))
+        #expect(view.readSelection(from: board) && view.string.contains("  key: my_key x"))
+    }
+
     /// Typing on after changing one's mind about quitting, saving twice, and undo after a change from outside.
     @Test func textsStaySafe() async throws {
         defer { cleanUp(); FileChanges.shared.answer = nil }

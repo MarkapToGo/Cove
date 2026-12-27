@@ -364,6 +364,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
     nonisolated private static let mostResults = 2000
     /// Found items while searching below this folder, otherwise nil.
     private(set) var searchResults: [Node]?
+    /// The real place of the folder that is searched.
+    private var searchBase = ""
     private var searchStop: FileOperations.Cancellation?
     private(set) var isSearching = false
     let searchBar = SearchBar()
@@ -487,6 +489,9 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
             // Wait for a pause in typing.
             try? await Task.sleep(for: .milliseconds(200))
             guard !stop.isCancelled else { return }
+            let base = await Background.run { URL(filePath: DirectoryReader.canonicalPath(folder), directoryHint: .isDirectory).standardizedFileURL.path }
+            guard !stop.isCancelled else { return }
+            searchBase = base
             var items: [FileItem] = [], lines: [URL: FolderSearch.Found] = [:]
             let (batches, more) = AsyncStream.makeStream(of: [FolderSearch.Found].self)
             Task {
@@ -537,8 +542,8 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
 
     /// The folder of a found item, seen from the folder that is searched.
     private func location(of url: URL) -> String {
-        let folder = url.deletingLastPathComponent().standardizedFileURL.path, base = root.url.standardizedFileURL.path
-        return folder.hasPrefix(base + "/") ? String(folder.dropFirst(base.count + 1)) : text("This Folder")
+        let folder = url.deletingLastPathComponent().standardizedFileURL.path, base = searchBase == "/" ? "/" : searchBase + "/"
+        return folder.hasPrefix(base) && folder != base ? String(folder.dropFirst(base.count)) : text("This Folder")
     }
 
     var isFiltering: Bool { !filter.allSatisfy(\.isWhitespace) || !rules.isEmpty }

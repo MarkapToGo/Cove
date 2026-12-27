@@ -28,8 +28,7 @@ public enum TypedPath {
         let cut = typed.lastIndex(of: "/").map(typed.index(after:)) ?? typed.startIndex
         let start = String(typed[..<cut]), part = String(typed[cut...])
         guard !(start.isEmpty && part.hasPrefix("~")), let parent = start.isEmpty ? folder : url(start, in: folder) else { return nil }
-        // macOS refuses to list a folder through a link.
-        let found = ((try? FileManager.default.contentsOfDirectory(at: parent.resolvingSymlinksInPath(), includingPropertiesForKeys: [.isDirectoryKey])) ?? [])
+        let found = ((try? FileManager.default.contentsOfDirectory(at: DirectoryReader.behindLink(parent), includingPropertiesForKeys: [.isDirectoryKey])) ?? [])
             .filter { DirectoryReader.folderTarget(of: $0) != nil }
             .map(\.lastPathComponent)
             .filter { $0.hasPrefix(".") == part.hasPrefix(".") && $0.range(of: part, options: [.anchored, .caseInsensitive]) != nil || part.isEmpty && !$0.hasPrefix(".") }

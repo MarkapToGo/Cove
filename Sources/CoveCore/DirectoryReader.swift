@@ -52,7 +52,7 @@ public enum DirectoryReader {
 
     private static func list(_ folder: URL, _ includeHidden: Bool) throws -> [URL] {
         try FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: Array(keys), options: includeHidden ? [] : [.skipsHiddenFiles]
+            at: behindLink(folder), includingPropertiesForKeys: Array(keys), options: includeHidden ? [] : [.skipsHiddenFiles]
         )
     }
 
@@ -92,6 +92,12 @@ public enum DirectoryReader {
               values.isDirectory == true, values.isPackage != true
         else { return nil }
         return target
+    }
+
+    /// macOS refuses to list a folder that is a link itself, so this is the real one then.
+    static func behindLink(_ folder: URL) -> URL {
+        guard (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true else { return folder }
+        return URL(filePath: canonicalPath(folder), directoryHint: .isDirectory)
     }
 
     /// The path with every link resolved, in the form the system reports changes in.

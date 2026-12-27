@@ -89,8 +89,11 @@ extension AppTests.PasteTests {
         list.searchesSubfolders = true
         try await wait { !list.isSearching }
         #expect(Set(list.shownRoot.map(\.url.lastPathComponent)) == ["a.txt", "b.txt", "tief.txt"])
-        #expect(list.shownRoot.allSatisfy { $0.url.path.hasPrefix(link.path + "/") })
         #expect(Set((0..<3).compactMap { (list.outline.view(atColumn: list.outline.column(withIdentifier: .init("where")), row: $0, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue }) == ["This Folder", "Innen"])
+        // Named as in the list.
+        let found = Set(list.shownRoot.map(\.url.path))
+        list.endSearch()
+        #expect(list.shownRoot.count == 3 && list.shownRoot.count { found.contains($0.url.path) } == 2)
     }
 
     /// Typed before a slow folder is there, the search still goes further down.

@@ -114,6 +114,17 @@ extension AppTests {
             #expect(opened?.path == "/Applications")
         }
 
+        /// What lies in a chosen folder comes along anyway. With thousands of chosen files this is still done at once.
+        @Test func chosenArchiveItemsCountOnce() throws {
+            let list = (0..<20_000).map { "./Bilder/\($0) type=file size=1\n" }.joined() + "./Bilder/Alt/x type=file size=1\n./Bilder2/y type=file size=1\n"
+            let folders = try ArchiveItem.tree(fromList: list), pictures = try #require(folders.first { $0.name == "Bilder" }), other = try #require(folders.first { $0.name == "Bilder2" })
+            let old = try #require(pictures.children.first { $0.name == "Alt" }), begin = ContinuousClock.now
+            #expect(ArchiveWindowController.top(pictures.children).count == 20_001)
+            #expect(ArchiveWindowController.top(pictures.children + old.children + other.children).count == 20_002)
+            #expect(ArchiveWindowController.top([pictures, old] + old.children + other.children).map(\.path) == [pictures.path, other.children[0].path])
+            #expect(begin.duration(to: .now) < .seconds(3))
+        }
+
         @Test func archivesOpenAsChosen() async throws {
             reset()
             let root = FileManager.default.temporaryDirectory.appending(path: "CoveArchives-\(UUID().uuidString)", directoryHint: .isDirectory)
