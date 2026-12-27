@@ -27,6 +27,7 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     private var wantsTitles: Bool?
     private(set) var order: (column: Int, ascending: Bool)?
     var search = "" { didSet { if search != oldValue { arrange() } } }
+    /// Only there while rows are being found and sorted.
     private var arranging: Task<Void, Never>?
     private var areNumbers: Set<Int> = []
     private var editing: (field: NSTextField, row: Int, column: Int, old: String)?
@@ -129,6 +130,7 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     }
 
     private func put(_ new: [Int]) {
+        arranging = nil
         endEditing()
         let selected = Set(view.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0] : nil })
         rows = new
@@ -347,8 +349,8 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
     @objc func addRow(_ sender: Any?) {
         let chosen = targets.last, wasCurrent = isCurrent
         endEditing()
-        // The rows on screen are not those of the text yet.
-        guard wasCurrent else { return NSSound.beep() }
+        // The rows on screen are not those of the text yet, or others are about to come that don't know the new one.
+        guard wasCurrent, arranging == nil else { return NSSound.beep() }
         guard let place = chosen, rows.indices.contains(place) else { return }
         let row = rows[place]
         guard let new = change({ $0.addingRow(below: row) }) else { return NSSound.beep() }

@@ -241,6 +241,9 @@ extension AppTests.PasteTests {
         sheet.view.copy(nil)
         #expect(NSPasteboard.forFiles.string(forType: .string) == "Tierpark; Nord\t7,25 €\t15.06.2025\t\"zwei\nZeilen\"")
         sheet.search = ""
+        // While the rows are still being sorted, a new one would push another out of the list.
+        sheet.addRow(nil)
+        #expect(sheet.table.count == 4)
         try await wait { sheet.rows == [3, 1, 2] }
         sheet.view.selectRowIndexes([1], byExtendingSelection: false)
         sheet.addRow(nil)
