@@ -130,6 +130,8 @@ final class CloudForm: ObservableObject {
     /// The storage below the encryption, set up but not finished. A second try goes on from here.
     /// Only for the same service with the same entries: otherwise the files would land in another account.
     private var pending: (name: String, service: String, entered: [String: String])?
+    /// Names that are being set up right now. If that is cancelled, they have to go again.
+    private var unfinished: [String] = []
     private var cleaning: Task<Void, Never>?
     private func dropPending() {
         guard let old = pending, let setup else { return }
@@ -208,6 +210,9 @@ final class CloudForm: ObservableObject {
                 // With encryption, the storage itself stays in the background.
                 base = isEncrypted ? "\(name)-\(service.type)" : name
                 let entered = entered
+                guard !taken.contains(base) else { throw Rclone.Problem(text("There is already a drive named “%@”.", base)) }
+                unfinished.append(base)
+                defer { unfinished.removeAll { $0 == base } }
                 try await setup.add(base, type: service.type, service.values.merging(entered) { $1 })
                 do { _ = try await setup.count(base + ":") } catch { await setup.forget(base); throw error }
                 if isEncrypted { pending = (base, service.id, entered) }
@@ -217,6 +222,8 @@ final class CloudForm: ObservableObject {
         // Nextcloud is WebDAV to rclone, but has a logo of its own.
         let service = if case .service(let service) = source { service.id } else { "" }
         guard isEncrypted else { return .init(name: name, isEncrypted: false, service: service) }
+        unfinished.append(name)
+        defer { unfinished.removeAll { $0 == name } }
         try await setup.addEncrypted(name, in: base, folder: folder, password: password, salt: salt)
         pending = nil
         return .init(name: name, isEncrypted: true)
@@ -225,13 +232,14 @@ final class CloudForm: ObservableObject {
     /// Stops a sign-in that is still waiting, and takes back what is only half set up.
     func cancel() {
         work?.cancel()
-        let setup = setup, pending = pending, rclone = rclone
+        let setup = setup, names = unfinished + [pending?.name].compactMap(\.self), rclone = rclone
         self.setup = nil
         Task {
             await cleaning?.value
             setup?.stop()
-            guard let pending, let rclone, let last = try? await RcloneSetup(rclone) else { return }
-            await last.forget(pending.name)
+            // Only now, and with a new rclone: a request that was cancelled can still have been carried out by the old one.
+            guard !names.isEmpty, let rclone, let last = try? await RcloneSetup(rclone) else { return }
+            for name in names { await last.forget(name) }
             last.stop()
         }
         onDone?(nil)

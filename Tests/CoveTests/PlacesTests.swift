@@ -339,6 +339,39 @@ extension AppTests {
             }
         }
 
+        /// The server takes the call and never answers. Cancelling must not leave a name behind that nobody sees.
+        @Test(.enabled(if: Rclone.find() != nil)) func cancelledCloudFormLeavesNothing() async throws {
+            let root = FileManager.default.temporaryDirectory.appending(path: "CoveCancel-\(UUID().uuidString)", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            let config = root.appending(path: "rclone.conf")
+            try Data("[Alt]\ntype = alias\nremote = \(root.path)\n".utf8).write(to: config)
+            let silent = socket(AF_INET, SOCK_STREAM, 0)
+            defer { close(silent) }
+            var address = sockaddr_in(), length = socklen_t(MemoryLayout<sockaddr_in>.size)
+            address.sin_family = sa_family_t(AF_INET)
+            address.sin_addr.s_addr = inet_addr("127.0.0.1")
+            let isOpen = withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(silent, $0, length) == 0 && listen(silent, 8) == 0 && getsockname(silent, $0, &length) == 0 } }
+            #expect(isOpen)
+            let rclone = Rclone(tool: try #require(Rclone.find()), config: config, drives: root.appending(path: "Drives")), form = CloudForm(rclone)
+            form.choose(.service(CloudService(id: "stumm", title: "Stumm", symbol: "cloud", type: "http", values: ["url": "http://127.0.0.1:\(address.sin_port.bigEndian)/"], fields: [])))
+            var isDone = false
+            form.onDone = { _ in isDone = true }
+            form.start()
+            func names() -> [String] { (try? rclone.remotes().map(\.name)) ?? [] }
+            try await wait { names() == ["Alt", "Stumm"] }
+            form.cancel()
+            #expect(isDone)
+            try await wait { names() == ["Alt"] }
+        }
+
+        /// Every window hears of changes in the photo library and knows the photos it shows.
+        @Test func photosOfTwoWindows() {
+            let one = BrowserWindowController(folder: .homeDirectory), other = BrowserWindowController(folder: .homeDirectory)
+            defer { one.window?.close(); other.window?.close() }
+            #expect(one.photoSource !== other.photoSource && one.photoSource === one.photoSource)
+        }
+
         /// Drives go when Cove quits, unless the user allowed them to stay. Then they also come back by themselves.
         @Test(.enabled(if: Rclone.find() != nil && ProcessInfo.processInfo.environment["COVE_DRIVES"] != nil)) func quittingAndTheBackground() async throws {
             let root = FileManager.default.temporaryDirectory.appending(path: "CoveBackground-\(UUID().uuidString)", directoryHint: .isDirectory)

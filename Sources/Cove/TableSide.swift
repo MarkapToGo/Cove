@@ -98,6 +98,11 @@ final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDel
         table = new
         hasTitles = titles && new.count > 0
         if let order, order.column >= new.width { self.order = nil }
+        // Until the new order is found, the row numbers are those of the table before. None may lead past the end of this one.
+        if rows.contains(where: { $0 >= new.count }) {
+            rows.removeAll { $0 >= new.count }
+            view.reloadData()
+        }
         if isOther { rebuild() }
         arrange()
     }

@@ -96,6 +96,15 @@ extension AppTests {
             #expect(verdict(FakeDrag([URL(filePath: "/System/Library/CoreServices/SystemVersion.plist")], .copy), on: "Ziel") == .copy)
         }
 
+        /// Something that the source doesn't allow is refused by macOS.
+        @Test func trashInTheSidebarTakesOwnFiles() {
+            defer { cleanUp() }
+            let a = root.appending(path: "a.txt")
+            #expect(all.contains(SidebarViewController.toTrash(FakeDrag([a], all))) && SidebarViewController.toTrash(FakeDrag([a], all)) != [])
+            #expect(SidebarViewController.toTrash(FakeDrag([a], [.move])) == .move && SidebarViewController.toTrash(FakeDrag([a], [.copy, .move, .generic, .delete])) == .generic)
+            #expect(SidebarViewController.toTrash(FakeDrag([a], .delete)) == .delete && SidebarViewController.toTrash(FakeDrag([a], .copy)) == [])
+        }
+
         @Test func dropMovesThenUndoBringsBack() async throws {
             defer { cleanUp() }
             let files = [root.appending(path: "a.txt"), root.appending(path: "Ordner"), root.appending(path: "Ordner/innen/tief.txt")]

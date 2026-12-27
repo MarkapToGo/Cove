@@ -153,6 +153,12 @@ extension AppTests {
                 view.cacheDisplay(in: view.bounds, to: image)
                 try image.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: "archive.png"))
             }
+            // Another program writes a new archive while the window is open.
+            try FileManager.default.removeItem(at: zip)
+            #expect(FileOperations().compress([a], in: root, named: "Paket").failures.isEmpty)
+            list.openArchives([zip])
+            try await wait { window.items.map(\.name) == ["a.txt"] && window.outline.numberOfRows == 1 }
+            #expect(ArchiveWindows.shared.open.count == 1)
             window.close()
             #expect(ArchiveWindows.shared.open.isEmpty)
         }

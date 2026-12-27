@@ -188,6 +188,14 @@ extension TreeText {
         return parts.joined(separator: ", ") + (next >= 0 ? ", …" : "")
     }
 
+    /// Where a line really ends, behind the ";" that some programs want there.
+    private func endOfLine(_ entry: Int) -> Int? {
+        let end = end(entry)
+        guard format == .lines, end < units.count, units[end] == 59 else { return nil }
+        let rest = string(end + 1, lineEnd(end))
+        return rest.allSatisfy(\.isWhitespace) ? end + 1 : nil
+    }
+
     // MARK: Trying a change
 
     private func after(_ range: Range<Int>, _ text: String) -> (TableText.Change, TreeText) {
@@ -229,7 +237,7 @@ extension TreeText {
             guard inside.allSatisfy({ start($0, inline: false) < next || isInline(parents[$0]) }) else { return nil }
             range = above(line)..<next
         } else {
-            let from = start(entry, inline: inline), to = end(entry), comma = inline ? skipped(to) : 0
+            let from = start(entry, inline: inline), to = endOfLine(entry) ?? end(entry), comma = inline ? skipped(to) : 0
             range = whole(from, to)
             if inline, comma < units.count, units[comma] == 44 { range = whole(from, comma + 1) }
             else if inline, let before = children(of: parent).last(where: { $0 < entry }) {
@@ -323,9 +331,13 @@ extension TreeText {
                 if found.count < 12, !found.contains(where: \.isNewline), found.contains(where: { $0 == "=" || $0 == ":" }), found.allSatisfy({ $0 == "=" || $0 == ":" || $0 == " " || $0 == "\t" }) { sign = found }
             }
             // Forge tells the kind with a letter before the name.
-            var letter = ""
+            var letter = "", closing = ""
+            if format == .lines, let before, let like, endOfLine(like) != nil {
+                closing = ";"
+                if before.value.lowerBound > before.name.upperBound, string(Int(before.name.upperBound), Int(before.value.lowerBound)).allSatisfy(\.isWhitespace) { sign = " " }
+            }
             if format == .lines, let before, let like, start(like, inline: false) + 2 == Int(before.name.lowerBound) { letter = new == .text ? "S:" : new == .number ? "I:" : "B:" }
-            return letter + key + sign + raw
+            return letter + key + sign + raw + closing
         }
         func put(_ text: String, _ lead: String) -> String { text.replacingOccurrences(of: "\u{1}", with: lead) }
 
@@ -338,7 +350,9 @@ extension TreeText {
         } else if hasLines, !inline {
             // Behind the last line of this section, before the sections in it.
             let before = [sibling].compactMap { $0 }.first(where: isLine) ?? all.last(where: isLine)
-            guard let line = written(before) else { return nil }
+            // Behind a block, or in one without lines, it is written like the lines of the rest of the file.
+            let model = before.map(holds) ?? true ? entries.indices.dropFirst().first { !holds($0) && endOfLine($0) != nil } ?? before : before
+            guard let line = written(model) else { return nil }
             if let before {
                 let at = lineEnd(end(before))
                 (range, text) = (at..<at, "\n" + indent(start(before, inline: false)) + line)

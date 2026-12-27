@@ -10,7 +10,7 @@ final class ArchiveWindows {
     /// Shows what is inside, or brings the window back. "onReveal" gets what was unpacked beside the archive.
     /// An archive inside another one has no such place.
     func show(_ url: URL, beside other: NSWindow?, onReveal: (([URL]) -> Void)?) {
-        if let known = open.first(where: { $0.url == url }) { known.window?.makeKeyAndOrderFront(nil); return }
+        if let known = open.first(where: { $0.url == url }) { known.loadIfChanged(); known.window?.makeKeyAndOrderFront(nil); return }
         let controller = ArchiveWindowController(url, onReveal: onReveal)
         controller.onClose = { [weak self, weak controller] in self?.open.removeAll { $0 === controller } }
         if let other = open.last?.window ?? other { controller.window?.setFrameTopLeftPoint(NSPoint(x: other.frame.minX + 40, y: other.frame.maxY - 40)) } else { controller.window?.center() }
@@ -31,6 +31,7 @@ final class ArchiveWindowController: NSWindowController, NSWindowDelegate, NSOut
     private(set) var items: [ArchiveItem] = []
     private var isBusy = false { didSet { showState() } }
     private var problem: String?
+    private var stamp: TextFile.Stamp?
     /// Everything of one drag is unpacked together, once.
     private var dragged: [ArchiveItem] = []
     private var unpacking: Task<[String: URL], any Error>?
@@ -125,7 +126,15 @@ final class ArchiveWindowController: NSWindowController, NSWindowDelegate, NSOut
         return content
     }
 
+    /// The archive can have been replaced while its window was open.
+    func loadIfChanged() {
+        guard !isBusy, let new = TextFile.Stamp(url), new != stamp else { return }
+        load()
+    }
+
     private func load() {
+        stamp = TextFile.Stamp(url)
+        problem = nil
         isBusy = true
         let url = url
         Task {
@@ -134,7 +143,11 @@ final class ArchiveWindowController: NSWindowController, NSWindowDelegate, NSOut
                 outline.reloadData()
                 // A single folder around everything would only be in the way.
                 if items.count == 1, items[0].isFolder { outline.expandItem(items[0]) }
-            } catch { problem = error.localizedDescription }
+            } catch {
+                items = []
+                outline.reloadData()
+                problem = error.localizedDescription
+            }
             isBusy = false
         }
     }

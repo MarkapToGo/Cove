@@ -544,7 +544,8 @@ struct TreeReader {
                 if sign() == 13 { at += 1 }
                 if sign() == 10 { at += 1 }
             }
-            if open.last != nil, to > from, units[to - 1] == 59 { to -= 1 }
+            // The sign at the end of a line, as nginx wants it, is no part of the value.
+            if open.last != nil || units[nameEnd] <= 32, to > from, units[to - 1] == 59 { to -= 1 }
             if from > to { from = to }
             let bare = units[from..<to]
             let isWord = ["true", "false"].contains(String(decoding: bare.prefix(6), as: UTF16.self).lowercased())

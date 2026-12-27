@@ -124,7 +124,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
     /// Kept while the window is open, so coming back is instant.
     private var photos: PhotosViewController?
     /// The photo library, unless a test brings its own.
-    var photoSource: any PhotoSource = PhotoLibrary.shared
+    lazy var photoSource: any PhotoSource = PhotoLibrary()
     var isShowingPhotos: Bool { content.cover is PhotosViewController }
     var contentPhotos: PhotosViewController? { content.cover as? PhotosViewController }
     private var isCovered: Bool { content.cover != nil }
@@ -947,6 +947,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSToo
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         for pane in panes { pane.list.stop() }
         drawer.sizes.stop()
+        drawer.compare.stop()
         onClose?(self)
     }
 

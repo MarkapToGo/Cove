@@ -21,6 +21,8 @@ if [ -n "${COVE_CERTIFICATE:-}" ]; then
 fi
 COVE_ARCHS="${COVE_ARCHS-arm64 x86_64}" COVE_VERSION="$version" COVE_BUILD="${2:-1}" scripts/build-app.sh
 codesign --verify --strict build/Cove.app
+# With another certificate, or none, every user would lose the permissions they gave.
+[ -n "${COVE_TRIAL:-}" ] || codesign -d -r- build/Cove.app 2>&1 | grep -q 'certificate leaf = H"937cdf79247d1c0f4d87fe483b52d1be1f800a62"' || { echo "Signed with another certificate than before"; exit 1; }
 scripts/make-dmg.sh
 rm -rf build/release; mkdir -p build/release
 cp build/Cove.dmg build/release/Cove.dmg

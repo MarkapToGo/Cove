@@ -162,6 +162,18 @@ extension AppTests.PasteTests {
         }
     }
 
+    /// A disk must not stay busy for a window that is gone.
+    @Test func closingTheWindowEndsComparing() async throws {
+        defer { cleanUp() }
+        try write("Alt/a.txt", "x"); try write("Neu/b.txt", "x")
+        let compare = controller.drawer.compare
+        compare.show((root.appending(path: "Alt"), root.appending(path: "Neu")))
+        compare.start()
+        try await wait { compare.result != nil }
+        controller.window?.close()
+        #expect(compare.result == nil)
+    }
+
     /// Nothing to see in the lines, and still not the same.
     @Test func tellsWhatNoLineShows() async throws {
         defer { cleanUp(); for window in CompareWindows.shared.open { window.close() } }

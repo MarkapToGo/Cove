@@ -258,6 +258,12 @@ extension AppTests.PasteTests {
         #expect(sheet.table.value(150_001, 0).hasPrefix("neu"))
         print("TIMES opened \(opened), changed a cell \(changing)")
         #expect(opened < .seconds(10) && changing < .seconds(5))
+        // Until the new order is found, no row may lead past the end of a table that got shorter.
+        sheet.search = "Kunde 19"
+        try await wait { sheet.rows.count < 200_000 }
+        sheet.show(TableText("Name,Betrag,Ort\nKunde 1,2,x\nZoo,3,y\n"))
+        #expect(sheet.rows.allSatisfy { $0 < 3 } && sheet.view.numberOfRows == sheet.rows.count)
+        try await wait { sheet.rows.isEmpty }
         editor.close()
     }
 
@@ -408,6 +414,14 @@ extension AppTests.PasteTests {
         try await wait { shown.count == 1 && cell(0, 0) == "4999" }
         shown.search("")
         try await wait { shown.count == 5000 }
+        // Searching at once, before the first rows of another table are there.
+        let people = try #require(shown.tables.firstIndex { $0.name == "Kunden" })
+        shown.names.selectRowIndexes([people], byExtendingSelection: false)
+        shown.search("Zoo")
+        try await wait { shown.count == 1 && cell(0, 1) == "Zoo" }
+        #expect(shown.view.tableColumns.map(\.title) == ["id", "Name", "Umsatz", "Bild"] && shown.all == 3)
+        shown.names.selectRowIndexes([numbers], byExtendingSelection: false)
+        try await wait { shown.count == 5000 }
         #expect(try Data(contentsOf: url) == before)
 
         // Another program adds a table.
@@ -416,6 +430,22 @@ extension AppTests.PasteTests {
         sqlite3_close(handle)
         shown.lookForChanges()
         try await wait { shown.names.numberOfRows == 5 && shown.count == 5001 }
+
+        // Another program takes away the table on show, and a different one takes its place in the list.
+        shown.names.selectRowIndexes([people], byExtendingSelection: false)
+        try await wait { shown.view.tableColumns.count == 4 }
+        sqlite3_open(url.path(percentEncoded: false), &handle)
+        sqlite3_exec(handle, "DROP VIEW Große; DROP TABLE Kunden;", nil, nil, nil)
+        sqlite3_close(handle)
+        shown.lookForChanges()
+        try await wait { shown.names.numberOfRows == 3 && shown.view.tableColumns.count == 1 }
+        #expect(shown.look?.table == shown.tables[shown.names.selectedRow].name)
+        sqlite3_open(url.path(percentEncoded: false), &handle)
+        sqlite3_exec(handle, "DROP TABLE Zahlen; DROP TABLE leer; DROP TABLE neu;", nil, nil, nil)
+        sqlite3_close(handle)
+        shown.lookForChanges()
+        try await wait { shown.names.numberOfRows == 0 && shown.look == nil }
+        #expect(shown.count == 0 && shown.view.tableColumns.isEmpty)
 
         let fake = root.appending(path: "Ziel/Thumbs.db")
         try Data("nichts".utf8).write(to: fake)

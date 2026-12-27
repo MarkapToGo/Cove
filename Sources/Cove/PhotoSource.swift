@@ -40,15 +40,15 @@ protocol PhotoSource: AnyObject {
     var onChange: (() -> Void)? { get set }
 }
 
-/// The photo library of the Photos app.
+/// The photo library of the Photos app. Every window has its own, so that each hears of changes and knows the photos it shows.
 final class PhotoLibrary: NSObject, PhotoSource, PHPhotoLibraryChangeObserver {
-    static let shared = PhotoLibrary()
-
     private nonisolated struct Box<T>: @unchecked Sendable { let value: T }
     private let images = PHCachingImageManager()
     private var assets: [String: PHAsset] = [:]
     private var isWatching = false
     var onChange: (() -> Void)?
+
+    isolated deinit { if isWatching { PHPhotoLibrary.shared().unregisterChangeObserver(self) } }
 
     func allow() async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
@@ -100,7 +100,8 @@ final class PhotoLibrary: NSObject, PhotoSource, PHPhotoLibraryChangeObserver {
             }
             return Box(value: (photos, assets))
         }
-        assets = box.value.1
+        // Photos of the album before stay known: some may still be copied or dragged.
+        assets.merge(box.value.1) { _, new in new }
         return box.value.0
     }
 

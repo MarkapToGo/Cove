@@ -68,6 +68,20 @@ struct TreeChangeTests {
         #expect(delete("<a><b>1</b></a>", "config", "a/b") == nil)
     }
 
+    /// Lines that end with a ";", as nginx wants them.
+    @Test func keepsTheSignAtTheEnd() {
+        let nginx = "user www;\nhttp {\n    server {\n        listen 80;\n        server_name a.de; # der Name\n    }\n}\n"
+        #expect(delete(nginx, "conf", "http/server/listen") == nginx.replacingOccurrences(of: "        listen 80;\n", with: ""))
+        #expect(delete(nginx, "conf", "user") == nginx.replacingOccurrences(of: "user www;\n", with: ""))
+        #expect(add(nginx, "conf", .number, to: "http/server", after: "http/server/listen") == nginx.replacingOccurrences(of: "80;\n", with: "80;\n        neu 0;\n"))
+        #expect(add(nginx, "conf", .number, to: "http")?.contains("    neu 0;\n") == true, "written like the rest of the file")
+        #expect(add(nginx, "conf", .word, after: "user") == nginx.replacingOccurrences(of: "www;\n", with: "www;\nneu false;\n"))
+        let own = add(nginx, "conf", .text, to: "http/server", after: "http/server/listen") ?? "", tree = TreeText(own, ending: "conf")
+        #expect(own.contains("80;\n        neu ;\n") && tree.value(find(tree, "http/server/neu")) == "" && tree.value(find(tree, "user")) == "www")
+        // In other files the sign belongs to the value or starts a comment.
+        #expect(delete("a=1;\nb=2\n", "ini", "a") == "b=2\n" && add("a=1;\n", "ini", .number, after: "a") == "a=1;\nneu=0\n")
+    }
+
     @Test func renames() {
         #expect(rename(json, "json", "a", "ä \"b\"") == json.replacingOccurrences(of: "\"a\"", with: "\"ä \\\"b\\\"\"") && rename(json, "json", "a", "d") == nil && rename(json, "json", "a", "") == nil)
         #expect(rename(json5, "json5", "zahl", "anzahl") == json5.replacingOccurrences(of: "zahl:", with: "anzahl:") && rename(json5, "json5", "zahl", "a b") == json5.replacingOccurrences(of: "zahl:", with: "\"a b\":"))

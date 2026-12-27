@@ -25,7 +25,7 @@ final class PhotosViewController: NSViewController, Cover, NSCollectionViewDataS
     private let spinner = NSProgressIndicator()
     private static let sizeKey = "PhotoSize"
 
-    init(_ source: any PhotoSource = PhotoLibrary.shared) {
+    init(_ source: any PhotoSource) {
         self.source = source
         viewer = PhotoViewer(source)
         super.init(nibName: nil, bundle: nil)

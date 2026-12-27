@@ -181,8 +181,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         perform(#selector(volumesChanged), with: nil, afterDelay: 2)
     }
 
+    private var loads = 0
+
     private func loadPlaces() {
-        let connecting = CloudDrives.shared.connecting
+        loads += 1
+        let mine = loads, connecting = CloudDrives.shared.connecting
         shelf.isOn = Settings.shows(Settings.shelf)
         Task {
             defer { measureDisks() }
@@ -192,6 +195,8 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
                 let middle = use.map { Self.readRecents($0, besides: top + bottom, before: old) } ?? []
                 return (top, middle, bottom)
             }
+            // An older look at the disks can take longer than a newer one.
+            guard mine == loads else { return }
             let isTree = Settings.showsTree, kept = Self.readSearches()
             let sections = Settings.parts.compactMap { part in [favorites, searches, recents, locations].first { $0.part == part } }.filter { ($0 !== recents || !middle.isEmpty) && ($0 !== searches || !kept.isEmpty) }
             guard isTree != self.isTree || sections != self.sections || kept != searches.places.map(\.info) || middle != recents.places.map(\.info) || top != favorites.places.map(\.info) || bottom != locations.places.map(\.info) else { return }
@@ -644,11 +649,14 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         guard !isArranging, let place = item as? Place else { return [] }
         // Between two folders of the tree means into the one around them.
         if index != NSOutlineViewDropOnItemIndex { view.setDropItem(place, dropChildIndex: NSOutlineViewDropOnItemIndex) }
-        if place.info.kind == .trash { return info.draggingPasteboard.hasFiles ? .delete : [] }
+        if place.info.kind == .trash { return info.draggingPasteboard.hasFiles ? Self.toTrash(info) : [] }
         if place.info.kind == .airDrop { return info.draggingPasteboard.hasFiles ? .copy : [] }
         guard place.info.isPlace else { return [] }
         return dropRules.operation(for: info, into: place.info.url)
     }
+
+    /// macOS refuses what the source doesn't allow. "Delete" asks the source to do it, so that is only the last choice.
+    static func toTrash(_ info: any NSDraggingInfo) -> NSDragOperation { [.generic, .move, .delete].first { info.draggingSourceOperationMask.contains($0) } ?? [] }
 
     func outlineView(_ view: NSOutlineView, acceptDrop info: any NSDraggingInfo, item: Any?, childIndex index: Int) -> Bool {
         if let name = info.draggingPasteboard.string(forType: Self.section) {
@@ -675,7 +683,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         }
         if place.info.kind == .trash {
             let files = info.draggingPasteboard.files
-            Task { await FileChanges.shared.delete(files, window: self.view.window) }
+            if Self.toTrash(info) != .delete { Task { await FileChanges.shared.delete(files, window: self.view.window) } }
             return !files.isEmpty
         }
         let operation = dropRules.operation(for: info, into: place.info.url), urls = info.draggingPasteboard.files

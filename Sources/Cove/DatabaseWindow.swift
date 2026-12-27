@@ -40,6 +40,8 @@ final class DatabaseWindowController: ScaledWindowController, NSWindowDelegate, 
     private var pages: [Int: [[Database.Cell]]] = [:], asked: Set<Int> = []
     private var looking: Task<Void, Never>?
     private var areNumbers: Set<Int> = []
+    /// The table whose columns are on show. While another one is still being read, that is not the one in `look`.
+    private var shownTable: String?
     private var size = Scale.size
 
     init(_ url: URL, _ database: Database, _ tables: [Database.Table]) {
@@ -149,7 +151,7 @@ final class DatabaseWindowController: ScaledWindowController, NSWindowDelegate, 
     private func open(_ new: Database.Look, keepsColumns: Bool = false) {
         looking?.cancel()
         database.stop()
-        let isOther = !keepsColumns || look?.table != new.table, database = database, old = look
+        let isOther = !keepsColumns || shownTable != new.table, database = database, old = look
         look = new
         looking = Task {
             do {
@@ -157,7 +159,7 @@ final class DatabaseWindowController: ScaledWindowController, NSWindowDelegate, 
                 let count = new.search.isEmpty ? all : try await database.count(new), first = try await database.rows(new, from: 0, count: Self.page)
                 guard !Task.isCancelled else { return }
                 (self.all, self.count, pages, asked) = (all, count, [0: first], [0])
-                if isOther { makeColumns(first) }
+                if isOther { makeColumns(first); shownTable = new.table }
                 showOrder()
                 view.reloadData()
                 if old != new { view.scrollRowToVisible(0) }
@@ -166,10 +168,20 @@ final class DatabaseWindowController: ScaledWindowController, NSWindowDelegate, 
                 guard !Task.isCancelled else { return }
                 (self.all, count, pages, asked) = (0, 0, [:], [])
                 makeColumns([])
+                shownTable = nil
                 tell(text("This table can’t be read.") + "\n" + error.localizedDescription)
             }
             showCount()
         }
+    }
+
+    private func showNothing() {
+        looking?.cancel()
+        (look, shownTable, all, count, pages, asked) = (nil, nil, 0, 0, [:], [])
+        makeColumns([])
+        view.reloadData()
+        tell(text("This database has no tables."))
+        window?.subtitle = ""
     }
 
     private func showCount() {
@@ -392,10 +404,12 @@ final class DatabaseWindowController: ScaledWindowController, NSWindowDelegate, 
             (database, self.tables) = (fresh, tables)
             let name = look?.table
             names.reloadData()
-            guard let place = tables.firstIndex(where: { $0.name == name }) ?? tables.indices.first else { return }
-            if tables[place].name != name { look = nil }
+            guard let place = tables.firstIndex(where: { $0.name == name }) ?? tables.indices.first else { return showNothing() }
+            let isGone = tables[place].name != name
+            if isGone { look = nil }
             names.selectRowIndexes([place], byExtendingSelection: false)
-            if let look { open(look) }
+            // The other table can be at the same place in the list. Then nothing tells that it was selected.
+            if let look { open(look) } else if isGone { open(.init(table: tables[place].name)) }
         }
     }
 }
