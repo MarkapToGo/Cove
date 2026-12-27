@@ -842,7 +842,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
         for url in urls.dropFirst().prefix(20) { let fitting = Set(workspace.urlsForApplications(toOpen: url)); apps.removeAll { !fitting.contains($0) } }
         var seen = Set<String>()
         // Always here, also when a double-click opens another app. Not looked into on cloud drives, where that takes long.
-        if !urls.contains(where: CloudDrives.holds), urls.prefix(20).allSatisfy(TextFile.isText) {
+        if !urls.contains(where: CloudDrives.holds), urls.prefix(20).allSatisfy({ OwnWindows.kind(of: $0) != nil }) {
             let own = NSMenuItem(title: text("Edit in Cove"), action: #selector(editHere(_:)), keyEquivalent: "")
             own.target = self
             own.representedObject = urls
@@ -888,7 +888,7 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
 
     @objc private func editHere(_ sender: NSMenuItem) {
         guard let urls = sender.representedObject as? [URL] else { return }
-        Task { for url in urls where await !TextEditors.shared.show(url, beside: view.window) { NSSound.beep() } }
+        Task { for url in urls where await !OwnWindows.show(url, beside: view.window) { NSSound.beep() } }
     }
 
     @objc private func openWithOther(_ sender: NSMenuItem) {
@@ -1020,11 +1020,10 @@ final class FolderViewController: NSViewController, NSOutlineViewDataSource, NSO
                 onOpenFolder?(folder)
             }
             guard !inTabs else { return }
-            let text = Settings.shows(Settings.textEditor), markdown = Settings.shows(Settings.markdown), tables = Settings.shows(Settings.tables)
             let archives = resolved.filter { $0.1 == nil && FileOperations.isArchive($0.0) }.map(\.0)
             if !archives.isEmpty { openArchives(archives) }
             for (url, folder) in resolved where folder == nil && !archives.contains(url) {
-                if text || markdown || tables, await Background.run({ TextEditors.wants(url, text: text, markdown: markdown, tables: tables) }), await TextEditors.shared.show(url, beside: view.window) { continue }
+                if await Background.run({ OwnWindows.wants(url) }), await OwnWindows.show(url, beside: view.window) { continue }
                 if !NSWorkspace.shared.open(url) { NSSound.beep() }
             }
         }

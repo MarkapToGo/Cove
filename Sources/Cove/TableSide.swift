@@ -2,17 +2,22 @@ import AppKit
 import CoveCore
 
 /// The cells of a CSV file as a table. The text stays what is saved: every change here is one in the text.
-final class TableSide: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSMenuDelegate {
+final class TableSide: NSObject, TextSide, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSMenuDelegate {
     /// More columns than this are slow to show, and nobody reads them.
     static let mostColumns = 300
     private static let numberColumn = NSUserInterfaceItemIdentifier("number")
 
     let scroll = NSScrollView()
     let view = CellsView()
-    /// Changes the text. Returns the cells of the new one, or nil if it did not change.
-    var onChange: ((_ make: (TableText) -> TableText.Change?) -> TableText?)?
-    /// Called when something else is shown: how many rows, and how many there are.
+    var onChange: ((TableText.Change) -> Bool)?
+    var onText: (() -> String)?
     var onShow: (() -> Void)?
+    var focus: NSView { view }
+    var history: UndoManager? { get { view.history } set { view.history = newValue } }
+    /// Every text is a table of some kind.
+    var badLine: Int? { nil }
+    /// Whether the table shows the text as it is now.
+    private var isCurrent = false
 
     private(set) var table = TableText("")
     /// The rows on screen, in their order.
@@ -59,7 +64,33 @@ final class TableSide: NSObject, NSTableViewDataSource, NSTableViewDelegate, NST
         scroll.autohidesScrollers = true
     }
 
+    var summary: String? {
+        guard table.count > 0 else { return nil }
+        let all = allRows, shown = rows.count
+        let high = shown < all ? text("%@ of %@ rows", shown.formatted(), all.formatted()) : all == 1 ? text("1 row") : text("%@ rows", all.formatted())
+        let wide = table.width > columns ? text("the first %@ of %@ columns", columns.formatted(), table.width.formatted()) : columns == 1 ? text("1 column") : text("%@ columns", columns.formatted())
+        return high + ", " + wide
+    }
+
     // MARK: Showing
+
+    func outdate() { isCurrent = false }
+
+    func read(_ source: String) async {
+        let new = await Background.run { TableText(source) }
+        guard !Task.isCancelled, !isCurrent else { return }
+        isCurrent = true
+        show(new)
+    }
+
+    /// Changes the text. Gives back the cells of the new one, or nil if nothing changed.
+    private func change(_ make: (TableText) -> TableText.Change?) -> TableText? {
+        guard let source = onText?() else { return nil }
+        let separator = table.separator
+        guard let change = make(isCurrent ? table : TableText(source, separator: separator)), onChange?(change) == true, let new = onText?() else { return nil }
+        isCurrent = true
+        return TableText(new, separator: separator)
+    }
 
     func show(_ new: TableText) {
         endEditing()
@@ -222,7 +253,7 @@ final class TableSide: NSObject, NSTableViewDataSource, NSTableViewDelegate, NST
         now.field.isEditable = false
         now.field.drawsBackground = false
         if value != now.old {
-            let new = onChange? { table in
+            let new = change { table in
                 // The text may have changed since. Then the cell has to be the same one still.
                 now.row < table.count && table.value(now.row, now.column) == now.old ? table.changing(now.row, now.column, to: value) : nil
             }
@@ -307,7 +338,7 @@ final class TableSide: NSObject, NSTableViewDataSource, NSTableViewDelegate, NST
     @objc func addRow(_ sender: Any?) {
         guard let place = targets.last, rows.indices.contains(place) else { return }
         let row = rows[place]
-        guard let new = onChange?({ $0.addingRow(below: row) }) else { return NSSound.beep() }
+        guard let new = change({ $0.addingRow(below: row) }) else { return NSSound.beep() }
         table = new
         rows = rows.map { $0 > row ? $0 + 1 : $0 }
         rows.insert(row + 1, at: place + 1)
@@ -318,7 +349,7 @@ final class TableSide: NSObject, NSTableViewDataSource, NSTableViewDelegate, NST
 
     @objc func deleteRows(_ sender: Any?) {
         let gone = Set(targets.compactMap { rows.indices.contains($0) ? rows[$0] : nil })
-        guard !gone.isEmpty, let new = onChange?({ $0.deleting(IndexSet(gone)) }) else { return NSSound.beep() }
+        guard !gone.isEmpty, let new = change({ $0.deleting(IndexSet(gone)) }) else { return NSSound.beep() }
         view.deselectAll(nil)
         show(new)
     }
@@ -356,7 +387,7 @@ final class CellsView: NSTableView {
 }
 
 /// One cell. Placed by hand, as there can be thousands on screen.
-private final class CellView: NSTableCellView {
+final class CellView: NSTableCellView {
     let field = NSTextField(labelWithString: "")
 
     init(_ id: NSUserInterfaceItemIdentifier) {

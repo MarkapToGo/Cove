@@ -11,6 +11,12 @@ extension AppTests.PasteTests {
         try? image.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: name + ".png"))
     }
 
+    private func wants(_ url: URL, without key: String) -> Bool {
+        UserDefaults.standard.set(false, forKey: key)
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        return OwnWindows.wants(url)
+    }
+
     private func edit(_ editor: TextEditorController, _ new: String) {
         editor.editor.insertText(new, replacementRange: NSRange(location: 0, length: (editor.editor.string as NSString).length))
     }
@@ -68,7 +74,7 @@ extension AppTests.PasteTests {
         let source = "# Titel\n\nEin **fetter** Text mit `Code`, einem [Link](https://example.com) und [Datei](a.txt).\n\n- [ ] offen\n- [x] erledigt\n  1. darin\n- weiter\n\n> Ein Zitat\n\n```swift\nlet a = 1\nlet b = 2\n```\n\n| Name | Zahl |\n|---|--:|\n| eins | 1 |\n| zwei | 2 |\n\n---\n\nEnde ![Bild](https://example.com/b.png)\n"
         let url = root.appending(path: "Ziel/Lies mich.md")
         try Data(source.utf8).write(to: url)
-        #expect(TextEditors.wants(url, text: false, markdown: true, tables: true) && !TextEditors.wants(url, text: true, markdown: false, tables: true))
+        #expect(wants(url, without: Settings.textEditor) && !wants(url, without: Settings.markdown))
         #expect(await TextEditors.shared.show(url, beside: nil))
         let editor = try #require(TextEditors.shared.open.first { $0.url == url })
         defer { editor.close() }
@@ -106,7 +112,7 @@ extension AppTests.PasteTests {
         let start = "Kunde;Betrag;Bezahlt am;Notiz\r\nMüller, Anna;1.234,50 €;24.12.2026;\"sagt \"\"danke\"\"\"\r\nBäcker;99,00 €;02.01.2027;\r\nZoo;7,25 €;15.06.2025;\"zwei\r\nZeilen\"\r\n"
         try Data(start.utf8).write(to: url)
         func saved() -> String { (try? String(decoding: Data(contentsOf: url), as: UTF8.self)) ?? "" }
-        #expect(TextEditors.wants(url, text: false, markdown: false, tables: true) && !TextEditors.wants(url, text: true, markdown: true, tables: false))
+        #expect(wants(url, without: Settings.textEditor) && !wants(url, without: Settings.tables))
         #expect(await TextEditors.shared.show(url, beside: nil))
         let editor = try #require(TextEditors.shared.open.first { $0.url == url }), sheet = try #require(editor.sheet), window = try #require(editor.window)
         try await wait { sheet.rows.count == 3 }
@@ -209,5 +215,100 @@ extension AppTests.PasteTests {
         print("TIMES opened \(opened), changed a cell \(changing)")
         #expect(opened < .seconds(10) && changing < .seconds(5))
         editor.close()
+    }
+
+    /// Settings files as a tree: fold, search, change a value, and what happens with broken ones.
+    @Test func showsAndEditsTrees() async throws {
+        defer { cleanUp(); FileChanges.shared.answer = nil }
+        let url = root.appending(path: "Ziel/quest.snbt")
+        let start = "{\n\t# keep me\n\tid: \"0A1B\"\n\ttitle: \"Erste Schritte\"\n\ttasks: [{\n\t\tcount: 16L\n\t\titem: \"minecraft:stone\"\n\t}]\n\toptional: false\n}\n"
+        try Data(start.utf8).write(to: url)
+        func saved() -> String { (try? String(decoding: Data(contentsOf: url), as: UTF8.self)) ?? "" }
+        #expect(wants(url, without: Settings.textEditor) && OwnWindows.wants(url) && OwnWindows.kind(of: url) == .text)
+        #expect(await OwnWindows.show(url, beside: nil))
+        let editor = try #require(TextEditors.shared.open.first { $0.url == url }), tree = try #require(editor.tree), window = try #require(editor.window)
+        try await wait { tree.view.numberOfRows == 7 }
+        func shown(_ row: Int, _ column: Int) -> String { (tree.view.view(atColumn: column, row: row, makeIfNecessary: true) as? NSTableCellView)?.textField?.stringValue ?? "–" }
+        #expect(editor.mode == .read && shown(0, 0) == "id" && shown(0, 1) == "0A1B" && shown(4, 0) == "count" && shown(4, 1) == "16L" && shown(3, 0) == "1")
+        #expect(window.subtitle.contains("7") && !window.isDocumentEdited)
+        window.contentView?.layoutSubtreeIfNeeded()
+        snapshot(window.contentView?.superview, "tree")
+        #expect(tree.address(try #require(tree.view.item(atRow: 4) as? TreeItem)) == "tasks[0].count")
+
+        func type(_ new: String, _ row: Int) throws {
+            tree.edit(row)
+            let typing = try #require(window.firstResponder as? NSTextView)
+            typing.selectAll(nil)
+            typing.insertText(new, replacementRange: typing.selectedRange())
+        }
+        // A number stays a number, and words don't fit there.
+        try type("many", 4)
+        tree.endEditing()
+        #expect(shown(4, 1) == "16L" && !window.isDocumentEdited)
+        try type("32", 4)
+        tree.endEditing()
+        try type("Los \"geht's\"", 1)
+        #expect(await editor.save())
+        #expect(saved() == start.replacingOccurrences(of: "16L", with: "32L").replacingOccurrences(of: "Erste Schritte", with: "Los \\\"geht's\\\""), "nothing else has changed")
+        tree.view.undo(nil)
+        try await wait { shown(1, 1) == "Erste Schritte" }
+
+        // Searching shows what was found with everything it is in, and afterwards all is as before.
+        tree.view.collapseItem(tree.view.item(atRow: 2))
+        try await wait { tree.view.numberOfRows == 4 }
+        tree.search = "STONE"
+        try await wait { tree.view.numberOfRows == 3 }
+        #expect(tree.found == 1 && shown(2, 1) == "minecraft:stone")
+        tree.search = ""
+        try await wait { tree.view.numberOfRows == 4 }
+        tree.openAll(nil)
+        #expect(tree.view.numberOfRows == 7)
+        tree.closeAll(nil)
+        #expect(tree.view.numberOfRows == 4)
+
+        // Broken while typing: the line is told, and the tree stays as it was.
+        editor.mode = .both
+        edit(editor, "{\n a: 1\n b\n}")
+        try await wait { tree.badLine == 4 || tree.badLine == 3 }
+        #expect(tree.view.numberOfRows == 4 && window.subtitle.contains(String(tree.badLine ?? 0)))
+        edit(editor, "{ a: 1, b: { c: 2 } }")
+        try await wait { tree.badLine == nil && tree.view.numberOfRows == 2 }
+        FileChanges.shared.answer = { _ in .alertThirdButtonReturn }
+        #expect(await TextEditors.shared.closeAll())
+        editor.close()
+    }
+
+    /// Broken files open as text, binary ones only to look at, and without the setting everything is as before.
+    @Test func treesOfOtherFiles() async throws {
+        defer { cleanUp(); UserDefaults.standard.removeObject(forKey: Settings.trees) }
+        func open(_ name: String, _ data: Data) async throws -> TextEditorController {
+            let url = root.appending(path: "Ziel/" + name)
+            try data.write(to: url)
+            #expect(await OwnWindows.show(url, beside: nil))
+            return try #require(TextEditors.shared.open.first { $0.url == url })
+        }
+        let broken = try await open("kaputt.json", Data("{\n\"a\": 1,\n\"b\" 2\n}".utf8))
+        try await wait { broken.mode == .edit }
+        #expect(broken.window?.subtitle.contains("3") == true)
+        broken.close()
+
+        let list = try PropertyListSerialization.data(fromPropertyList: ["Name": "Cove", "On": true, "Many": [1, 2.5]] as [String: Any], format: .binary, options: 0)
+        let binary = try await open("binär.plist", list), tree = try #require(binary.tree)
+        try await wait { tree.view.numberOfRows == 5 }
+        #expect(binary.isFixed && !binary.editor.isEditable && !binary.hasChanges && binary.window?.subtitle.contains(Cove.text("view only")) == true)
+        tree.edit(1)
+        #expect(!(binary.window?.firstResponder is NSTextView))
+        snapshot(binary.window?.contentView?.superview, "tree-plist")
+        binary.close()
+
+        UserDefaults.standard.set(false, forKey: Settings.trees)
+        let plain = try await open("plain.json", Data("{\"a\": 1}".utf8))
+        #expect(plain.mode == .edit && OwnWindows.wants(plain.url))
+        plain.mode = .read
+        try await wait { plain.tree?.view.numberOfRows == 1 }
+        plain.close()
+        UserDefaults.standard.set(false, forKey: Settings.textEditor)
+        #expect(!OwnWindows.wants(plain.url) && OwnWindows.kind(of: plain.url) == .text)
+        UserDefaults.standard.removeObject(forKey: Settings.textEditor)
     }
 }

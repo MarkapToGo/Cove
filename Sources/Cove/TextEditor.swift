@@ -6,19 +6,13 @@ final class TextEditors {
     static let shared = TextEditors()
     private(set) var open: [TextEditorController] = []
 
-    /// Whether a double-click opens this file here. Blocking.
-    nonisolated static func wants(_ url: URL, text: Bool, markdown: Bool, tables: Bool) -> Bool {
-        if TableText.isTable(url) { return tables && TextFile.isText(url) }
-        return TextFile.isMarkdown(url) ? markdown && TextFile.isText(url) : text && TextFile.opensAsText(url)
-    }
-
     /// Shows a file, or brings its window back. False if it cannot be shown as text.
     func show(_ url: URL, beside other: NSWindow?) async -> Bool {
         if let known = open.first(where: { $0.url == url }) { known.window?.makeKeyAndOrderFront(nil); return true }
         let loaded = await Background.run { () -> (TextFile, TextFile.Stamp?)? in
             // Asked first: a change while reading then shows as one later.
             let stamp = TextFile.Stamp(url)
-            return (try? Data(contentsOf: url)).flatMap { try? TextFile($0) }.map { ($0, stamp) }
+            return Self.read(url).map { ($0, stamp) }
         }
         guard let (file, stamp) = loaded else { return false }
         if let known = open.first(where: { $0.url == url }) { known.window?.makeKeyAndOrderFront(nil); return true }
@@ -31,8 +25,16 @@ final class TextEditors {
         return true
     }
 
+    /// Binary property lists as text, all others as they are. Blocking.
+    nonisolated static func read(_ url: URL) -> TextFile? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard isBinaryList(data), data.count <= TextFile.largest else { return try? TextFile(data) }
+        return (try? PropertyListSerialization.propertyList(from: data, format: nil)).flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .xml, options: 0) }.flatMap { try? TextFile($0) }
+    }
+    nonisolated static func isBinaryList(_ data: Data) -> Bool { data.starts(with: Data("bplist0".utf8)) }
+
     /// A cell still being edited is a change too.
-    func finishTyping() { for editor in open { editor.sheet?.endEditing() } }
+    func finishTyping() { for editor in open { editor.side?.endEditing() } }
 
     /// Asks about unsaved changes, one window after the other. False if the user wants to stay.
     func closeAll() async -> Bool {
@@ -53,9 +55,9 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
             case .both: text("Side by Side")
             }
         }
-        func symbol(isTable: Bool) -> String {
+        func symbol(_ side: (any TextSide)?) -> String {
             switch self {
-            case .read: isTable ? "tablecells" : "book"
+            case .read: side is TableSide ? "tablecells" : side is TreeSide ? "list.bullet.indent" : "book"
             case .edit: "pencil"
             case .both: "rectangle.split.2x1"
             }
@@ -69,11 +71,13 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
     /// Finds the file again after it was renamed or moved.
     private var bookmark: Data?
     let isMarkdown: Bool
-    /// The table of a CSV file. It stands where Markdown is read.
-    let sheet: TableSide?
-    /// Whether the table shows the text as it is now.
-    private var isSheetCurrent = false, isSheetChanging = false
-    private var readSide: NSView { sheet?.scroll ?? readerScroll }
+    /// The table of a CSV file, or the tree of a settings file. It stands where Markdown is read.
+    let sheet: TableSide?, tree: TreeSide?
+    var side: (any TextSide)? { sheet ?? tree }
+    private var isSideChanging = false, isFirstLook = true
+    /// Binary files are only shown.
+    let isFixed: Bool
+    private var readSide: NSView { side?.scroll ?? readerScroll }
     private weak var searchField: NSSearchToolbarItem?
     let editor: NSTextView, reader: NSTextView
     private let split = NSSplitView()
@@ -97,10 +101,12 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         bookmark = try? url.bookmarkData()
         isMarkdown = TextFile.isMarkdown(url)
         sheet = TableText.isTable(url) ? TableSide() : nil
-        mode = !isMarkdown && sheet == nil || file.text.isEmpty ? .edit : .read
+        isFixed = TreeText.isTree(url) && (try? FileHandle(forReadingFrom: url).read(upToCount: 8)).map(TextEditors.isBinaryList) == true
+        tree = TreeText.isTree(url) ? TreeSide(ending: url.pathExtension, isFixed: isFixed) : nil
+        mode = !isMarkdown && sheet == nil && (tree == nil || !Settings.shows(Settings.trees)) || file.text.isEmpty ? .edit : .read
         (editorScroll, editor) = Self.textView()
         (readerScroll, reader) = Self.textView()
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: sheet != nil ? 940 : isMarkdown ? 820 : 720, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: sheet != nil || tree != nil ? 940 : isMarkdown ? 820 : 720, height: 640), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: 380, height: 240)
         window.tabbingIdentifier = "text"
@@ -126,12 +132,14 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         split.dividerStyle = .thin
         split.addArrangedSubview(editorScroll)
         split.addArrangedSubview(readSide)
-        sheet?.onChange = { [weak self] in self?.change($0) }
-        sheet?.view.history = history
-        sheet?.onShow = { [weak self] in self?.showName() }
+        editor.isEditable = !isFixed
+        side?.onChange = { [weak self] in self?.change($0) == true }
+        side?.onText = { [weak self] in self?.editor.string ?? "" }
+        side?.history = history
+        side?.onShow = { [weak self] in self?.sideShown() }
         window.contentView = split
-        if isMarkdown || sheet != nil {
-            let toolbar = NSToolbar(identifier: isMarkdown ? "markdown" : "table")
+        if isMarkdown || side != nil {
+            let toolbar = NSToolbar(identifier: isMarkdown ? "markdown" : sheet != nil ? "table" : "tree")
             toolbar.delegate = self
             toolbar.displayMode = .iconOnly
             window.toolbar = toolbar
@@ -169,40 +177,38 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         window?.title = FileManager.default.displayName(atPath: url.path)
         window?.subtitle = FileManager.default.displayName(atPath: url.deletingLastPathComponent().path)
         window?.representedURL = url
-        guard let sheet, mode != .edit, sheet.table.count > 0 else { return }
-        let all = sheet.allRows, shown = sheet.rows.count, columns = sheet.table.width
-        let rows = shown < all ? text("%@ of %@ rows", shown.formatted(), all.formatted()) : all == 1 ? text("1 row") : text("%@ rows", all.formatted())
-        let wide = columns > sheet.columns ? text("the first %@ of %@ columns", sheet.columns.formatted(), columns.formatted()) : columns == 1 ? text("1 column") : text("%@ columns", columns.formatted())
-        window?.subtitle = rows + ", " + wide
+        guard let side, mode != .edit || side.badLine != nil, let summary = side.summary else { return }
+        window?.subtitle = isFixed ? summary + ", " + text("view only") : summary
+    }
+
+    private func sideShown() {
+        // What can't be read as a tree is shown as text, with the line in the title bar.
+        if isFirstLook, mode == .read, side?.badLine != nil { isFirstLook = false; mode = .edit; return }
+        isFirstLook = false
+        showName()
     }
 
     // MARK: Reading and editing
 
     private func showMode() {
-        sheet?.endEditing()
+        side?.endEditing()
         editorScroll.isHidden = mode == .read
         readSide.isHidden = mode == .edit
         split.adjustSubviews()
         if mode == .both { split.setPosition(split.bounds.width / 2, ofDividerAt: 0) }
         modeSwitch?.selectedSegment = mode.rawValue
-        window?.makeFirstResponder(mode == .read ? sheet?.view ?? reader : editor)
+        window?.makeFirstResponder(mode == .read ? side?.focus ?? reader : editor)
         showName()
-        if mode != .edit { render() }
+        if mode != .edit || checks { render() }
     }
 
     private func render(after delay: Duration = .zero) {
         rendering?.cancel()
-        isSheetCurrent = false
+        side?.outdate()
         rendering = Task {
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled else { return }
-            if let sheet {
-                let source = editor.string, table = await Background.run { TableText(source) }
-                guard !Task.isCancelled, !isSheetCurrent else { return }
-                isSheetCurrent = true
-                sheet.show(table)
-                return
-            }
+            if let side { return await side.read(editor.string) }
             let source = editor.string, parsed = await Background.run { MarkdownText.parse(source) }
             guard !Task.isCancelled else { return }
             let top = readerScroll.contentView.bounds.origin
@@ -212,22 +218,20 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         }
     }
 
-    /// Puts a change of the table into the text, where it can be undone like typing.
-    private func change(_ make: (TableText) -> TableText.Change?) -> TableText? {
-        guard let sheet else { return nil }
-        let separator = sheet.table.separator
-        let now = isSheetCurrent ? sheet.table : TableText(editor.string, separator: separator)
-        guard let change = make(now), NSMaxRange(change.range) <= (editor.string as NSString).length,
-              editor.shouldChangeText(in: change.range, replacementString: change.text) else { return nil }
+    /// Settings are also checked while they are only text.
+    private var checks: Bool { tree != nil && Settings.shows(Settings.trees) }
+
+    /// Puts a change of the table or tree into the text, where it can be undone like typing.
+    private func change(_ change: TableText.Change) -> Bool {
+        guard !isFixed, NSMaxRange(change.range) <= (editor.string as NSString).length, editor.shouldChangeText(in: change.range, replacementString: change.text) else { return false }
         editor.breakUndoCoalescing()
-        isSheetChanging = true
+        isSideChanging = true
         editor.textStorage?.replaceCharacters(in: change.range, with: NSAttributedString(string: change.text, attributes: editor.typingAttributes))
         editor.didChangeText()
-        isSheetChanging = false
+        isSideChanging = false
         editor.breakUndoCoalescing()
         rendering?.cancel()
-        isSheetCurrent = true
-        return TableText(editor.string, separator: separator)
+        return true
     }
 
     /// The formatted side follows the edited one.
@@ -242,7 +246,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     private func applySize() {
         editor.font = .monospacedSystemFont(ofSize: size, weight: .regular)
-        sheet?.size = size
+        side?.size = size
     }
 
     @objc private func adoptSettings() {
@@ -280,7 +284,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
     /// Undoing does not count as typing while only the table is there.
     @objc private func historyMoved() {
         showChanges()
-        if sheet != nil, mode != .edit { render() }
+        if side != nil, mode != .edit || checks { render() }
     }
 
     @objc private func showChanges() { window?.isDocumentEdited = hasChanges }
@@ -289,9 +293,9 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         guard notification.object as? NSTextView === editor else { return }
         showChanges()
         color(after: .milliseconds(80))
-        guard !isSheetChanging else { return }
+        guard !isSideChanging else { return }
         // Undoing changes the text also while only the table is there.
-        if mode == .both || mode == .read && sheet != nil { render(after: .milliseconds(mode == .both ? 150 : 0)) } else { isSheetCurrent = false }
+        if mode == .both || mode == .read && side != nil || checks { render(after: .milliseconds(mode == .both ? 150 : mode == .edit ? 400 : 0)) } else { side?.outdate() }
     }
 
     func textView(_ view: NSTextView, clickedOnLink link: Any, at index: Int) -> Bool {
@@ -327,7 +331,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     /// False if the file was not written.
     func save() async -> Bool {
-        sheet?.endEditing()
+        side?.endEditing()
         guard hasChanges else { return true }
         await followFile()
         var changed = file
@@ -377,7 +381,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
             await followFile()
             let url = url, old = stamp
             guard !hasChanges, let new = TextFile.Stamp(url), new != old else { return }
-            guard let fresh = await Background.run({ (try? Data(contentsOf: url)).flatMap { try? TextFile($0) } }), !hasChanges else { return }
+            guard let fresh = await Background.run({ TextEditors.read(url) }), !hasChanges else { return }
             let selection = editor.selectedRange()
             file = fresh
             stamp = new
@@ -386,7 +390,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
             color()
             editor.undoManager?.removeAllActions(withTarget: editor.textStorage as Any)
             editor.setSelectedRange(NSRange(location: min(selection.location, (fresh.text as NSString).length), length: 0))
-            if mode != .edit { render() }
+            if mode != .edit || checks { render() }
         }
     }
 
@@ -394,7 +398,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     /// Asks if something is not saved yet.
     func mayClose() async -> Bool {
-        sheet?.endEditing()
+        side?.endEditing()
         guard hasChanges else { return true }
         window?.makeKeyAndOrderFront(nil)
         let alert = NSAlert()
@@ -414,7 +418,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        sheet?.endEditing()
+        side?.endEditing()
         guard hasChanges else { return true }
         Task { if await mayClose() { sender.close() } }
         return false
@@ -429,7 +433,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
 
     // MARK: Toolbar
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.modeItem] + (sheet == nil ? [] : [Self.searchItem]) }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.modeItem] + (side == nil ? [] : [Self.searchItem]) }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -442,9 +446,9 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
             return item
         }
         guard id == Self.modeItem else { return nil }
-        let isTable = sheet != nil
-        func title(_ mode: Mode) -> String { isTable && mode != .both ? mode == .read ? text("Table") : text("Text") : mode.title }
-        let images = Mode.allCases.map { NSImage(systemSymbolName: $0.symbol(isTable: isTable), accessibilityDescription: title($0)) ?? NSImage() }
+        let isTable = side != nil, look = sheet != nil ? text("Table") : text("Tree")
+        func title(_ mode: Mode) -> String { isTable && mode != .both ? mode == .read ? look : text("Text") : mode.title }
+        let images = Mode.allCases.map { NSImage(systemSymbolName: $0.symbol(side), accessibilityDescription: title($0)) ?? NSImage() }
         let views = NSSegmentedControl(images: images, trackingMode: .selectOne, target: self, action: #selector(modeChosen(_:)))
         for mode in Mode.allCases { views.setToolTip(title(mode), forSegment: mode.rawValue) }
         views.selectedSegment = mode.rawValue
@@ -459,7 +463,7 @@ final class TextEditorController: NSWindowController, NSWindowDelegate, NSTextVi
         guard let field = notification.object as? NSSearchField else { return }
         // Searching is for the table.
         if mode == .edit, !field.stringValue.isEmpty { mode = .read; field.window?.makeFirstResponder(field) }
-        sheet?.search = field.stringValue
+        side?.search = field.stringValue
     }
 
     @objc private func modeChosen(_ sender: NSSegmentedControl) { mode = Mode(rawValue: sender.selectedSegment) ?? .read }
